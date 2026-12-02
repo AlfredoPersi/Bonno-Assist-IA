@@ -1,0 +1,11 @@
+{
+    "type": "robot-s3-st7735",
+    "target": "esp32s3",
+    "builds": [
+        {
+            "name": "robot-s3-st7735",
+            "sdkconfig_append": [
+            ]
+        }
+    ]
+}
