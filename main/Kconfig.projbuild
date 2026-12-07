@@ -1062,6 +1062,15 @@ config WAKE_WORD_DETECTION_IN_LISTENING
         which allows interrupting the current conversation.
         When disabled (default), wake word detection is turned off during listening.
 
+config LISTENING_SILENCE_TIMEOUT_SECONDS
+    int "Listening silence timeout (seconds, 0 = disabled)"
+    default 0
+    range 0 600
+    help
+        Close the conversation and return to idle when the device has been
+        listening this long without detecting voice. 0 keeps listening until
+        the server closes the session.
+
 config USE_AUDIO_PROCESSOR
     bool "Enable AFE Audio Processing"
     default y

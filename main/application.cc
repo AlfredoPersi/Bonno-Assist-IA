@@ -66,10 +66,12 @@ bool Application::SetDeviceState(DeviceState state) { return state_machine_.Tran
 void Application::Initialize() {
     auto& board = Board::GetInstance();
     SetDeviceState(kDeviceStateStarting);
+    SystemInfo::PrintHeapStats("init-start");
 
     // Setup the display
     auto display = board.GetDisplay();
     display->SetupUI();
+    SystemInfo::PrintHeapStats("after-display-ui");
     // Print board name/version info
     display->SetChatMessage("system", SystemInfo::GetUserAgent().c_str());
 
@@ -77,8 +79,7 @@ void Application::Initialize() {
     auto codec = board.GetAudioCodec();
     audio_service_.Initialize(codec);
     audio_service_.Start();
-    ESP_LOGI(TAG, "After board/audio init");
-    SystemInfo::PrintHeapStats();
+    SystemInfo::PrintHeapStats("after-audio-init");
 
     AudioServiceCallbacks callbacks;
     callbacks.on_send_queue_available = [this]() {
@@ -186,6 +187,7 @@ void Application::Initialize() {
     });
 
     // Start network asynchronously
+    SystemInfo::PrintHeapStats("before-network");
     board.StartNetwork();
 
     // Update the status bar immediately to show the network state
@@ -300,6 +302,16 @@ void Application::Run() {
             auto display = Board::GetInstance().GetDisplay();
             display->UpdateStatusBar();
 
+#if CONFIG_LISTENING_SILENCE_TIMEOUT_SECONDS > 0
+            if (GetDeviceState() == kDeviceStateListening &&
+                clock_ticks_ >= CONFIG_LISTENING_SILENCE_TIMEOUT_SECONDS &&
+                !audio_service_.IsVoiceDetected()) {
+                ESP_LOGI(TAG, "Listening silence timeout, closing audio channel");
+                clock_ticks_ = 0;
+                protocol_->CloseAudioChannel();
+            }
+#endif
+
             // Print debug info every 10 seconds
             if (clock_ticks_ % 10 == 0) {
                 SystemInfo::PrintHeapStats();
@@ -316,6 +328,7 @@ void Application::Run() {
 
 void Application::HandleNetworkConnectedEvent() {
     ESP_LOGI(TAG, "Network connected");
+    SystemInfo::PrintHeapStats("network-connected");
     auto state = GetDeviceState();
 
     if (state == kDeviceStateStarting || state == kDeviceStateWifiConfiguring) {
@@ -359,9 +372,9 @@ void Application::HandleNetworkDisconnectedEvent() {
 }
 
 void Application::HandleActivationDoneEvent() {
+    SystemInfo::PrintHeapStats("activation-done");
     ESP_LOGI(TAG, "Activation done");
 
-    SystemInfo::PrintHeapStats();
     SetDeviceState(kDeviceStateIdle);
 
     has_server_time_ = ota_->HasServerTime();
@@ -1033,6 +1046,7 @@ void Application::ContinueWakeWordInvoke(const std::string& wake_word) {
 void Application::HandleStateChangedEvent() {
     DeviceState new_state = state_machine_.GetState();
     clock_ticks_ = 0;
+    SystemInfo::PrintHeapStats("state-change");
     // Any state change invalidates a pending deferred listening start;
     // the Listening case below re-arms it when needed.
     pending_listening_start_ = false;
