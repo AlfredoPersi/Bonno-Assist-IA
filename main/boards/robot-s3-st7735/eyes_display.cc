@@ -356,7 +356,7 @@ void EyesDisplay::CreateSubtitle() {
 }
 
 void EyesDisplay::ApplyShape() {
-    const int max_eye_width = LV_HOR_RES / 2 - config_.eye_gap_px / 2 - 2;
+    const int max_eye_width = LV_HOR_RES / 2 - config_.eye_gap_px / 2 - 1;
     const int eye_width = std::clamp(shape_.width * eye_width_percent_ * attention_scale_percent_ / 10000 *
                                          config_.eye_width_percent / 100,
                                      kClosedEyeHeight, max_eye_width);
