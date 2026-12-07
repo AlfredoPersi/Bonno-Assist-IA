@@ -212,7 +212,7 @@ $("applyBtn").onclick = async () => {
   button.textContent = "Aplicando...";
   try {
     const result = await api("POST", "/api/apply", {config: readForm(), port: $("portSelect").value});
-    showBanner(result.ok, result.ok ? "Configuracion aplicada. Reinicia Bono para ver los cambios." : "No se pudo aplicar la configuracion.", result.log);
+    showBanner(result.ok, result.ok ? "Configuración aplicada; Bono se reinicia." : "No se pudo aplicar la configuracion.", result.log);
   } catch (error) {
     showBanner(false, error.message);
   } finally {

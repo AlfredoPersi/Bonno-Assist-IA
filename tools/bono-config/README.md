@@ -5,13 +5,14 @@ App local para ajustar el comportamiento de Bono (color y tamaño de los ojos, p
 ## Requisitos
 
 - Python 3.
-- Entorno de ESP-IDF exportado, para que esté disponible `esptool`:
+- `esptool` disponible. Exportar el entorno de ESP-IDF es recomendable pero no obligatorio:
 
   ```
   . ~/esp/esp-idf/export.sh
   ```
 
-  El servidor busca el comando de esptool en este orden: variable de entorno `BONO_ESPTOOL`, luego `~/.espressif/python_env/*/bin/python -m esptool`, y por último `esptool.py` en el PATH.
+  El servidor busca el comando de esptool en este orden: variable de entorno `BONO_ESPTOOL`, luego `~/.espressif/python_env/*/bin/python -m esptool`, y por último `esptool.py` en el PATH. Si encuentra alguno, no hace falta exportar nada.
+- Después de aplicar, el robot se reinicia solo.
 
 ## Cómo correrlo
 

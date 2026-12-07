@@ -22,7 +22,7 @@ PROFILES_DIR = BASE_DIR / "profiles"
 INDEX_PATH = BASE_DIR / "index.html"
 DEFAULT_PORT = 8765
 APPLY_TIMEOUT_S = 60
-PROFILE_NAME_PATTERN = re.compile(r"^[A-Za-z0-9 _-]{1,40}$")
+PROFILE_NAME_PATTERN = re.compile(r"[A-Za-z0-9 _-]{1,40}")
 MAX_BODY_BYTES = 1 << 20
 
 BUSY_MESSAGE = ("No se pudo abrir el puerto serie. Cierra `idf.py monitor` (o cualquier "
@@ -82,6 +82,8 @@ def apply_to_device(config, port):
                                     capture_output=True, text=True, timeout=APPLY_TIMEOUT_S)
         except subprocess.TimeoutExpired:
             return False, "esptool tardo mas de 60 segundos. Revisa la conexion e intentalo de nuevo."
+        except OSError as error:
+            return False, f"No se pudo ejecutar esptool: {error}"
     output = (result.stdout or "") + (result.stderr or "")
     if result.returncode == 0:
         return True, output
@@ -94,7 +96,7 @@ class ProfileStore:
         self.directory = Path(directory)
 
     def _path_for(self, name):
-        if not isinstance(name, str) or not PROFILE_NAME_PATTERN.match(name):
+        if not isinstance(name, str) or not PROFILE_NAME_PATTERN.fullmatch(name):
             raise ValueError("Nombre de perfil no valido (1-40 letras, numeros, espacio, _ o -).")
         return self.directory / f"{name}.json"
 
@@ -102,7 +104,7 @@ class ProfileStore:
         if not self.directory.is_dir():
             return []
         return sorted(path.stem for path in self.directory.glob("*.json")
-                      if PROFILE_NAME_PATTERN.match(path.stem))
+                      if PROFILE_NAME_PATTERN.fullmatch(path.stem))
 
     def load(self, name):
         with open(self._path_for(name), "r", encoding="utf-8") as handle:
@@ -138,6 +140,10 @@ class ConfigRequestHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def _has_json_content_type(self):
+        media_type = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+        return media_type == "application/json"
+
     def _read_json_body(self):
         length = int(self.headers.get("Content-Length") or 0)
         if length > MAX_BODY_BYTES:
@@ -153,6 +159,9 @@ class ConfigRequestHandler(BaseHTTPRequestHandler):
     def _dispatch(self, handler):
         if self.headers.get("Host") not in self.allowed_hosts:
             self._send_json(403, {"error": "Host no permitido."})
+            return
+        if self.command in ("POST", "PUT") and not self._has_json_content_type():
+            self._send_json(415, {"error": "Content-Type debe ser application/json."})
             return
         try:
             handler()

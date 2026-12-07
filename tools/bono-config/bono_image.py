@@ -48,11 +48,11 @@ NUMERIC_RANGES = {
 COLOR_KEYS = ("eye_color", "assistant_text_color")
 MIN_MAX_PAIRS = (("blink_min_s", "blink_max_s"), ("idle_delay_min_s", "idle_delay_max_s"))
 
-_COLOR_PATTERN = re.compile(r"^#[0-9A-Fa-f]{6}$")
+_COLOR_PATTERN = re.compile(r"#[0-9A-Fa-f]{6}")
 
 
 def _normalize_color(value, default):
-    if isinstance(value, str) and _COLOR_PATTERN.match(value):
+    if isinstance(value, str) and _COLOR_PATTERN.fullmatch(value):
         return value.upper()
     return default
 

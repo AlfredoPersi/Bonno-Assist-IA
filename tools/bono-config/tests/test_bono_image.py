@@ -127,6 +127,10 @@ class BonoImageTest(unittest.TestCase):
                 self.assertEqual(bono_image.normalize(v["input"]), v["normalized"])
                 self.assertEqual(bono_image.build_image(v["input"])[:64].hex(), v["image_hex_prefix"])
 
+    def test_color_with_trailing_newline_falls_back_to_default(self):
+        result = bono_image.normalize({"eye_color": "#ff0000\n"})
+        self.assertEqual(result["eye_color"], "#7DF9FF")
+
 
 if __name__ == "__main__":
     unittest.main()

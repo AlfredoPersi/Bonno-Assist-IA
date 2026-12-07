@@ -1,5 +1,8 @@
+import http.client
+import json
 import os
 import sys
+import threading
 import tempfile
 import unittest
 from pathlib import Path
@@ -59,6 +62,13 @@ class ApplyToDeviceTest(unittest.TestCase):
         self.assertFalse(ok)
         self.assertIn("cable", output)
 
+    def test_apply_reports_unrunnable_esptool(self):
+        with mock.patch.object(server, "find_esptool", return_value=["/bad/esptool"]), \
+                mock.patch("subprocess.run", side_effect=FileNotFoundError("no such file")):
+            ok, output = server.apply_to_device({}, "/dev/cu.usbmodem1")
+        self.assertFalse(ok)
+        self.assertTrue(output.startswith("No se pudo ejecutar esptool:"))
+
     def test_apply_failure_returns_false(self):
         result = mock.Mock(returncode=1, stdout="boom", stderr="")
         with mock.patch.object(server, "find_esptool", return_value=["esptool.py"]), \
@@ -83,6 +93,12 @@ class ProfileStoreTest(unittest.TestCase):
                     store.save(bad, config)
             with self.assertRaises(FileNotFoundError):
                 store.load("missing")
+
+    def test_profile_name_with_trailing_newline_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = server.ProfileStore(Path(directory))
+            with self.assertRaises(ValueError):
+                store.save("a\n", dict(bono_image.DEFAULTS))
 
 
 class PortsAndEsptoolTest(unittest.TestCase):
@@ -112,6 +128,43 @@ class DefaultsPayloadTest(unittest.TestCase):
         payload = server.defaults_payload()
         self.assertEqual(payload["ranges"]["eye_gap_px"], [6, 30])
         self.assertEqual(payload["defaults"]["eye_color"], "#7DF9FF")
+
+
+class HttpContentTypeTest(unittest.TestCase):
+    def _request(self, httpd, method, path, body, content_type):
+        port = httpd.server_address[1]
+        connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+        connection.request(method, path, body=body,
+                           headers={"Content-Type": content_type, "Host": f"127.0.0.1:{port}"})
+        response = connection.getresponse()
+        status, data = response.status, json.loads(response.read())
+        connection.close()
+        return status, data
+
+    def setUp(self):
+        self.httpd = server.make_server(0)
+        server.ConfigRequestHandler.allowed_hosts = frozenset(
+            {f"127.0.0.1:{self.httpd.server_address[1]}"})
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+
+    def tearDown(self):
+        self.httpd.shutdown()
+        self.httpd.server_close()
+
+    def test_post_with_text_plain_returns_415_and_skips_apply(self):
+        with mock.patch.object(server, "apply_to_device") as apply_mock:
+            status, data = self._request(self.httpd, "POST", "/api/apply",
+                                         '{"config":{},"port":"x"}', "text/plain")
+        self.assertEqual(status, 415)
+        self.assertIn("error", data)
+        apply_mock.assert_not_called()
+
+    def test_post_with_json_charset_is_accepted(self):
+        with mock.patch.object(server, "list_serial_ports", return_value=[]):
+            status, data = self._request(self.httpd, "POST", "/api/apply",
+                                         '{"config":{},"port":"x"}',
+                                         "Application/JSON; charset=utf-8")
+        self.assertEqual(status, 400)
 
 
 if __name__ == "__main__":
