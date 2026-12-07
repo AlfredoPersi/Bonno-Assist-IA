@@ -1,6 +1,7 @@
 #ifndef _EYES_DISPLAY_H_
 #define _EYES_DISPLAY_H_
 
+#include "bono_config_parser.h"
 #include "display/lcd_display.h"
 
 class EyesDisplay : public SpiLcdDisplay {
@@ -56,6 +57,7 @@ private:
     lv_obj_t* food_ = nullptr;
     lv_timer_t* blink_timer_ = nullptr;
     lv_timer_t* idle_timer_ = nullptr;
+    BonoConfig config_ = BonoConfigDefaults();
     EyeShape shape_{};
     int idle_gaze_x_ = 0;
     bool eyes_closed_ = false;

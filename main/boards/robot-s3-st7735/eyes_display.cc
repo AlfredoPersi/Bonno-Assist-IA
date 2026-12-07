@@ -1,6 +1,7 @@
 #include "eyes_display.h"
 
 #include "application.h"
+#include "bono_config_loader.h"
 #include "lvgl_theme.h"
 
 #include <esp_log.h>
@@ -14,12 +15,9 @@
 
 namespace {
 
-constexpr int kEyeGap = 18;
 constexpr int kEyeCenterY = -22;
 constexpr int kSubtitleHeight = 64;
 constexpr int kBlinkClosedMs = 110;
-constexpr int kBlinkMinIntervalMs = 2500;
-constexpr int kBlinkMaxIntervalMs = 5500;
 constexpr int kClosedEyeHeight = 4;
 
 constexpr int kIdleTickMs = 50;
@@ -65,9 +63,7 @@ constexpr int kCookTossCount = 8;
 constexpr int kCookRestY = 100;
 constexpr int kCookTossHeight = 38;
 constexpr int kHappyCoverBoost = 16;
-constexpr int kListeningScalePercent = 135;
 constexpr int kListeningOffsetY = 22;
-constexpr int kSpeakingScalePercent = 62;
 constexpr int kSpeakingOffsetY = -22;
 constexpr int kAttentionScaleStep = 7;
 constexpr int kAttentionOffsetStep = 3;
@@ -93,8 +89,6 @@ int RandomIdleDelayMs() {
 }
 
 const lv_color_t kBackground = LV_COLOR_MAKE(0x00, 0x00, 0x00);
-const lv_color_t kEyeColor = LV_COLOR_MAKE(0x7D, 0xF9, 0xFF);
-const lv_color_t kAssistantTextColor = LV_COLOR_MAKE(0xFF, 0xFF, 0xFF);
 const lv_color_t kUserTextColor = LV_COLOR_MAKE(0x9A, 0xA5, 0xB1);
 const lv_color_t kBallColor = LV_COLOR_MAKE(0xFF, 0xE0, 0x66);
 const lv_color_t kPageColor = LV_COLOR_MAKE(0xE8, 0xE4, 0xD0);
@@ -216,6 +210,7 @@ void EyesDisplay::SetupUI() {
         return;
     }
     SpiLcdDisplay::SetupUI();
+    config_ = LoadBonoConfig();
 
     DisplayLockGuard lock(this);
     lv_obj_set_style_bg_color(lv_screen_active(), kBackground, 0);
@@ -235,7 +230,7 @@ void EyesDisplay::SetupUI() {
 
     last_activity_ms_ = NowMs();
     next_idle_delay_ms_ = RandomIdleDelayMs();
-    blink_timer_ = lv_timer_create(OnBlinkTimer, kBlinkMaxIntervalMs, this);
+    blink_timer_ = lv_timer_create(OnBlinkTimer, config_.blink_max_ms, this);
     idle_timer_ = lv_timer_create(OnIdleTimer, kIdleTickMs, this);
 }
 
@@ -247,7 +242,7 @@ void EyesDisplay::CreateProps() {
     for (int i = 0; i < 3; ++i) {
         zzz_[i] = lv_label_create(lv_screen_active());
         lv_label_set_text(zzz_[i], zzz_text[i]);
-        lv_obj_set_style_text_color(zzz_[i], kEyeColor, 0);
+        lv_obj_set_style_text_color(zzz_[i], lv_color_hex(config_.eye_color_rgb), 0);
         lv_obj_add_flag(zzz_[i], LV_OBJ_FLAG_HIDDEN);
     }
 
@@ -314,7 +309,7 @@ void EyesDisplay::CreateEyes() {
         eye_[side] = lv_obj_create(screen);
         lv_obj_remove_flag(eye_[side], LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_remove_flag(eye_[side], LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_set_style_bg_color(eye_[side], kEyeColor, 0);
+        lv_obj_set_style_bg_color(eye_[side], lv_color_hex(config_.eye_color_rgb), 0);
         lv_obj_set_style_bg_opa(eye_[side], LV_OPA_COVER, 0);
         lv_obj_set_style_border_width(eye_[side], 0, 0);
         lv_obj_set_style_pad_all(eye_[side], 0, 0);
@@ -356,13 +351,17 @@ void EyesDisplay::CreateSubtitle() {
     lv_obj_set_width(subtitle_label_, LV_PCT(100));
     lv_label_set_long_mode(subtitle_label_, LV_LABEL_LONG_WRAP);
     lv_obj_set_style_text_align(subtitle_label_, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_style_text_color(subtitle_label_, kAssistantTextColor, 0);
+    lv_obj_set_style_text_color(subtitle_label_, lv_color_hex(config_.assistant_text_color_rgb), 0);
     lv_label_set_text(subtitle_label_, "");
 }
 
 void EyesDisplay::ApplyShape() {
-    const int eye_width = std::max(kClosedEyeHeight, shape_.width * eye_width_percent_ * attention_scale_percent_ / 10000);
-    const int open_height = std::max(kClosedEyeHeight, shape_.height * eye_openness_percent_ * attention_scale_percent_ / 10000);
+    const int max_eye_width = LV_HOR_RES / 2 - config_.eye_gap_px / 2 - 2;
+    const int eye_width = std::clamp(shape_.width * eye_width_percent_ * attention_scale_percent_ / 10000 *
+                                         config_.eye_width_percent / 100,
+                                     kClosedEyeHeight, max_eye_width);
+    const int open_height = std::max(kClosedEyeHeight, shape_.height * eye_openness_percent_ * attention_scale_percent_ /
+                                                           10000 * config_.eye_height_percent / 100);
     const int eye_height = eyes_closed_ ? kClosedEyeHeight : open_height;
     const int gaze_x = shape_.gaze_x + idle_gaze_x_ + activity_gaze_x_;
     const int gaze_y = shape_.gaze_y + activity_gaze_y_;
@@ -370,7 +369,7 @@ void EyesDisplay::ApplyShape() {
 
     for (int side = 0; side < 2; ++side) {
         const int direction = side == 0 ? -1 : 1;
-        const int center_x = direction * (kEyeGap / 2 + eye_width / 2) + gaze_x - direction * cross_eye_offset_;
+        const int center_x = direction * (config_.eye_gap_px / 2 + eye_width / 2) + gaze_x - direction * cross_eye_offset_;
 
         lv_obj_set_size(eye_[side], eye_width, eye_height);
         lv_obj_set_style_radius(eye_[side], std::min({shape_.radius, eye_height / 2, eye_width / 2}), 0);
@@ -400,8 +399,8 @@ void EyesDisplay::StepBlinkCycle() {
     if (eyes_closed_) {
         eyes_closed_ = false;
         ApplyShape();
-        const uint32_t span = kBlinkMaxIntervalMs - kBlinkMinIntervalMs;
-        lv_timer_set_period(blink_timer_, kBlinkMinIntervalMs + esp_random() % span);
+        const uint32_t span = config_.blink_max_ms > config_.blink_min_ms ? config_.blink_max_ms - config_.blink_min_ms : 0;
+        lv_timer_set_period(blink_timer_, config_.blink_min_ms + (span > 0 ? esp_random() % span : 0));
         return;
     }
 
@@ -521,7 +520,7 @@ void EyesDisplay::StepIdle() {
     const bool device_idle = device_state == kDeviceStateIdle;
     const bool listening = device_state == kDeviceStateListening;
     const bool speaking = device_state == kDeviceStateSpeaking;
-    StepAttention(listening ? kListeningScalePercent : (speaking ? kSpeakingScalePercent : 100),
+    StepAttention(listening ? config_.listening_scale_percent : (speaking ? config_.speaking_scale_percent : 100),
                   listening ? kListeningOffsetY : (speaking ? kSpeakingOffsetY : 0));
     if (listening && activity_ != IdleActivity::kNone) {
         RegisterUserActivity();
@@ -822,7 +821,7 @@ void EyesDisplay::SetChatMessage(const char* role, const char* content) {
     DisplayLockGuard lock(this);
     RegisterUserActivity();
     const bool from_user = role != nullptr && strcmp(role, "user") == 0;
-    lv_obj_set_style_text_color(subtitle_label_, from_user ? kUserTextColor : kAssistantTextColor, 0);
+    lv_obj_set_style_text_color(subtitle_label_, from_user ? kUserTextColor : lv_color_hex(config_.assistant_text_color_rgb), 0);
     lv_label_set_text(subtitle_label_, content != nullptr ? content : "");
     lv_obj_scroll_to_y(subtitle_box_, LV_COORD_MAX, LV_ANIM_OFF);
 }
