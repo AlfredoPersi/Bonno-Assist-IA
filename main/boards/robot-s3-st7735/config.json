@@ -5,6 +5,8 @@
         {
             "name": "robot-s3-st7735",
             "sdkconfig_append": [
+                "CONFIG_PARTITION_TABLE_CUSTOM_FILENAME=\"partitions/bono_16m.csv\"",
+                "CONFIG_PARTITION_TABLE_FILENAME=\"partitions/bono_16m.csv\""
             ]
         }
     ]
