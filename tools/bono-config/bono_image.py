@@ -32,7 +32,6 @@ DEFAULTS = {
     "assistant_text_color": "#FFFFFF",
 }
 
-# key -> (min, max, decimals); decimals 0 means the value is stored as int
 NUMERIC_RANGES = {
     "eye_width_percent": (50, 150, 0),
     "eye_height_percent": (50, 150, 0),
@@ -59,7 +58,9 @@ def _normalize_color(value, default):
 
 
 def _normalize_number(value, default, low, high, decimals):
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return default
+    if isinstance(value, float) and not math.isfinite(value):
         return default
     clamped = min(max(value, low), high)
     if decimals == 0:

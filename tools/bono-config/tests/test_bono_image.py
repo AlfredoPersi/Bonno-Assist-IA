@@ -66,6 +66,37 @@ class BonoImageTest(unittest.TestCase):
         self.assertEqual(bono_image.normalize(None), bono_image.DEFAULTS)
         self.assertEqual(bono_image.normalize({"idle_enabled": "yes"})["idle_enabled"], True)
 
+    def test_normalize_huge_int_clamps_instead_of_crashing(self):
+        n = bono_image.normalize({"eye_width_percent": 10**400, "eye_height_percent": -10**400,
+                                  "blink_max_s": 10**400})
+        self.assertEqual(n["eye_width_percent"], 150)
+        self.assertEqual(n["eye_height_percent"], 50)
+        self.assertEqual(n["blink_max_s"], 15.0)
+
+    def test_normalize_bool_is_not_a_number(self):
+        n = bono_image.normalize({"eye_gap_px": True, "blink_min_s": False})
+        self.assertEqual(n["eye_gap_px"], 18)
+        self.assertEqual(n["blink_min_s"], 2.5)
+
+    def test_normalize_nan_and_inf_fall_back_to_default(self):
+        n = bono_image.normalize({"eye_gap_px": float("nan"), "eye_width_percent": float("inf"),
+                                  "blink_min_s": float("-inf")})
+        self.assertEqual(n["eye_gap_px"], 18)
+        self.assertEqual(n["eye_width_percent"], 100)
+        self.assertEqual(n["blink_min_s"], 2.5)
+
+    def test_normalize_blink_rounds_to_one_decimal(self):
+        n = bono_image.normalize({"blink_min_s": 2.34, "blink_max_s": 7.66})
+        self.assertEqual((n["blink_min_s"], n["blink_max_s"]), (2.3, 7.7))
+
+    def test_normalize_float_in_integer_field_rounds_half_to_even(self):
+        n = bono_image.normalize({"eye_width_percent": 100.5, "eye_height_percent": 101.5,
+                                  "idle_delay_min_s": 20.4})
+        self.assertEqual(n["eye_width_percent"], 100)
+        self.assertEqual(n["eye_height_percent"], 102)
+        self.assertEqual(n["idle_delay_min_s"], 20)
+        self.assertIsInstance(n["eye_width_percent"], int)
+
     def test_image_is_4096_bytes_with_header(self):
         image = bono_image.build_image({})
         self.assertEqual(len(image), 4096)
