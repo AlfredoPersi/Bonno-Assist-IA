@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Configurar Bono</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f5f7;--card:#fff;--fg:#1b1d21;--muted:#666d78;--line:#d6d9df;--accent:#0a7ea4;--ok:#1d7a3a;--okbg:#e1f4e7;--err:#a31f1f;--errbg:#fbe4e4}
+@media(prefers-color-scheme:dark){:root{--bg:#14161a;--card:#1e2126;--fg:#eceef1;--muted:#98a0ab;--line:#33383f;--accent:#4cc3e8;--ok:#7be39a;--okbg:#17321f;--err:#ff9a9a;--errbg:#3a1b1b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:16px}
+h1{font-size:1.4rem;margin:.2em 0 .8em}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:14px}
+h2{font-size:1rem;margin:0 0 10px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:8px 0}
+.row>label{flex:1 1 180px}
+.row input[type=range]{flex:2 1 200px}
+.row output{min-width:4.5em;text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+input[type=color]{width:56px;height:34px;padding:2px;border:1px solid var(--line);border-radius:6px;background:transparent}
+input[type=text],select{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);min-width:0}
+button{font:inherit;padding:7px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600;padding:11px 20px;width:100%;margin-top:6px}
+button:disabled{opacity:.55;cursor:wait}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px 12px}
+.grid label{display:flex;align-items:center;gap:8px}
+.switch{display:flex;align-items:center;gap:8px}
+#banner{display:none;border-radius:10px;padding:12px 14px;margin-bottom:14px}
+#banner.ok{display:block;background:var(--okbg);color:var(--ok)}
+#banner.error{display:block;background:var(--errbg);color:var(--err)}
+#banner pre{white-space:pre-wrap;word-break:break-word;font-size:.8rem;margin:8px 0 0;color:var(--fg)}
+#saveRow{display:none}
+</style>
+</head>
+<body>
+<main>
+<h1>Configurar Bono</h1>
+<div id="banner" role="status"><strong id="bannerText"></strong><details id="logBox" hidden><summary>Registro de esptool</summary><pre id="log"></pre></details></div>
+
+<section>
+<h2>Perfiles</h2>
+<div class="row">
+<select id="profileSelect" aria-label="Perfil"></select>
+<button type="button" id="loadBtn">Cargar</button>
+<button type="button" id="saveBtn">Guardar</button>
+<button type="button" id="deleteBtn">Borrar</button>
+</div>
+<div class="row" id="saveRow">
+<input type="text" id="profileName" maxlength="40" placeholder="Nombre del perfil" aria-label="Nombre del perfil">
+<button type="button" id="confirmSaveBtn">Guardar perfil</button>
+<button type="button" id="cancelSaveBtn">Cancelar</button>
+</div>
+</section>
+
+<section>
+<h2>Ojos</h2>
+<div class="row"><label for="eye_color">Color de los ojos</label><input type="color" id="eye_color"></div>
+<div id="eyeSliders"></div>
+</section>
+
+<section>
+<h2>Parpadeo</h2>
+<div id="blinkSliders"></div>
+</section>
+
+<section>
+<h2>Actividades en reposo</h2>
+<div class="row switch"><input type="checkbox" id="idle_enabled"><label for="idle_enabled">Activar actividades en reposo</label></div>
+<div id="idleSliders"></div>
+<div class="grid" id="activities"></div>
+</section>
+
+<section>
+<h2>Asistente</h2>
+<div id="assistantSliders"></div>
+<div class="row"><label for="assistant_text_color">Color del texto del asistente</label><input type="color" id="assistant_text_color"></div>
+</section>
+
+<section>
+<h2>Dispositivo</h2>
+<div class="row">
+<select id="portSelect" aria-label="Puerto serie"></select>
+<button type="button" id="refreshPortsBtn">Actualizar puertos</button>
+</div>
+<button type="button" class="primary" id="applyBtn">Aplicar a Bono</button>
+</section>
+</main>
+<script>
+const SLIDERS = {
+  eyeSliders: [["eye_width_percent","Ancho de los ojos","%"],["eye_height_percent","Alto de los ojos","%"],["eye_gap_px","Separacion entre ojos","px"]],
+  blinkSliders: [["blink_min_s","Parpadeo minimo","s"],["blink_max_s","Parpadeo maximo","s"]],
+  idleSliders: [["idle_delay_min_s","Espera minima antes de actividad","s"],["idle_delay_max_s","Espera maxima antes de actividad","s"],["idle_duration_percent","Duracion de actividades","%"]],
+  assistantSliders: [["listening_scale_percent","Tamano al escuchar","%"],["speaking_scale_percent","Tamano al hablar","%"]]
+};
+const ACTIVITIES = [["look_around","Mirar alrededor"],["follow_ball","Seguir una pelotita"],["snooze","Dormirse"],["cross_eyes","Bizquear"],["wander","Ojos que vagan"],["resize_eyes","Ojos que cambian de tamano"],["read_book","Leer un libro"],["pet","Jugar con una mascota"],["cook","Cocinar"]];
+const $ = id => document.getElementById(id);
+let ranges = {};
+let defaults = {};
+
+async function api(method, url, body) {
+  const res = await fetch(url, {method, headers: {"Content-Type": "application/json"}, body: body === undefined ? undefined : JSON.stringify(body)});
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || "Error " + res.status);
+  return data;
+}
+
+function buildControls() {
+  for (const [container, items] of Object.entries(SLIDERS)) {
+    for (const [key, label, unit] of items) {
+      const [min, max] = ranges[key];
+      const step = Number.isInteger(min) && key.startsWith("blink") ? 0.1 : 1;
+      const row = document.createElement("div");
+      row.className = "row";
+      row.innerHTML = `<label for="${key}">${label}</label><input type="range" id="${key}" min="${min}" max="${max}" step="${step}"><output id="${key}_out"></output>`;
+      $(container).appendChild(row);
+      const input = row.querySelector("input");
+      input.addEventListener("input", () => { $(key + "_out").textContent = input.value + " " + unit; });
+    }
+  }
+  for (const [key, label] of ACTIVITIES) {
+    const l = document.createElement("label");
+    l.innerHTML = `<input type="checkbox" data-activity="${key}"> ${label}`;
+    $("activities").appendChild(l);
+  }
+}
+
+function setForm(config) {
+  $("eye_color").value = config.eye_color.toLowerCase();
+  $("assistant_text_color").value = config.assistant_text_color.toLowerCase();
+  $("idle_enabled").checked = config.idle_enabled;
+  for (const key of Object.keys(ranges)) {
+    const input = $(key);
+    input.value = config[key];
+    input.dispatchEvent(new Event("input"));
+  }
+  document.querySelectorAll("[data-activity]").forEach(box => { box.checked = !!config.activities[box.dataset.activity]; });
+}
+
+function readForm() {
+  const config = {eye_color: $("eye_color").value.toUpperCase(), assistant_text_color: $("assistant_text_color").value.toUpperCase(), idle_enabled: $("idle_enabled").checked, activities: {}};
+  for (const key of Object.keys(ranges)) config[key] = Number($(key).value);
+  document.querySelectorAll("[data-activity]").forEach(box => { config.activities[box.dataset.activity] = box.checked; });
+  return config;
+}
+
+function showBanner(ok, text, log) {
+  const banner = $("banner");
+  banner.className = ok ? "ok" : "error";
+  $("bannerText").textContent = text;
+  $("logBox").hidden = !log;
+  $("log").textContent = log || "";
+  $("logBox").open = false;
+}
+
+function fillSelect(select, values, emptyText) {
+  select.innerHTML = "";
+  if (!values.length) {
+    const option = document.createElement("option");
+    option.value = "";
+    option.textContent = emptyText;
+    select.appendChild(option);
+    return;
+  }
+  for (const value of values) {
+    const option = document.createElement("option");
+    option.value = option.textContent = value;
+    select.appendChild(option);
+  }
+}
+
+async function refreshProfiles(selected) {
+  const {profiles} = await api("GET", "/api/profiles");
+  fillSelect($("profileSelect"), profiles, "(sin perfiles)");
+  if (selected) $("profileSelect").value = selected;
+}
+
+async function refreshPorts() {
+  const {ports} = await api("GET", "/api/ports");
+  fillSelect($("portSelect"), ports, "(sin dispositivos)");
+}
+
+async function guarded(action) {
+  try { await action(); } catch (error) { showBanner(false, error.message); }
+}
+
+$("loadBtn").onclick = () => guarded(async () => {
+  const name = $("profileSelect").value;
+  if (!name) throw new Error("No hay perfil seleccionado.");
+  setForm((await api("GET", "/api/profiles/" + encodeURIComponent(name))).config);
+  showBanner(true, "Perfil cargado: " + name);
+});
+$("deleteBtn").onclick = () => guarded(async () => {
+  const name = $("profileSelect").value;
+  if (!name) throw new Error("No hay perfil seleccionado.");
+  await api("DELETE", "/api/profiles/" + encodeURIComponent(name));
+  await refreshProfiles();
+  showBanner(true, "Perfil borrado: " + name);
+});
+$("saveBtn").onclick = () => { $("saveRow").style.display = "flex"; $("profileName").value = $("profileSelect").value; $("profileName").focus(); };
+$("cancelSaveBtn").onclick = () => { $("saveRow").style.display = "none"; };
+$("confirmSaveBtn").onclick = () => guarded(async () => {
+  const name = $("profileName").value.trim();
+  await api("PUT", "/api/profiles/" + encodeURIComponent(name), {config: readForm()});
+  $("saveRow").style.display = "none";
+  await refreshProfiles(name);
+  showBanner(true, "Perfil guardado: " + name);
+});
+$("refreshPortsBtn").onclick = () => guarded(refreshPorts);
+$("applyBtn").onclick = async () => {
+  const button = $("applyBtn");
+  button.disabled = true;
+  button.textContent = "Aplicando...";
+  try {
+    const result = await api("POST", "/api/apply", {config: readForm(), port: $("portSelect").value});
+    showBanner(result.ok, result.ok ? "Configuracion aplicada. Reinicia Bono para ver los cambios." : "No se pudo aplicar la configuracion.", result.log);
+  } catch (error) {
+    showBanner(false, error.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = "Aplicar a Bono";
+  }
+};
+
+guarded(async () => {
+  const payload = await api("GET", "/api/defaults");
+  ranges = payload.ranges;
+  defaults = payload.defaults;
+  buildControls();
+  setForm(defaults);
+  await Promise.all([refreshProfiles(), refreshPorts()]);
+});
+</script>
+</body>
+</html>
