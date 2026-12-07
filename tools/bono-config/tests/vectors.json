@@ -1,0 +1,132 @@
+[
+  {
+    "image_hex_prefix": "424f4e4f0100d101315f5cfc000000007b2261637469766974696573223a7b22636f6f6b223a747275652c2263726f73735f65796573223a747275652c22666f",
+    "input": {},
+    "name": "defaults",
+    "normalized": {
+      "activities": {
+        "cook": true,
+        "cross_eyes": true,
+        "follow_ball": true,
+        "look_around": true,
+        "pet": true,
+        "read_book": true,
+        "resize_eyes": true,
+        "snooze": true,
+        "wander": true
+      },
+      "assistant_text_color": "#FFFFFF",
+      "blink_max_s": 5.5,
+      "blink_min_s": 2.5,
+      "eye_color": "#7DF9FF",
+      "eye_gap_px": 18,
+      "eye_height_percent": 100,
+      "eye_width_percent": 100,
+      "idle_delay_max_s": 40,
+      "idle_delay_min_s": 20,
+      "idle_duration_percent": 100,
+      "idle_enabled": true,
+      "listening_scale_percent": 135,
+      "speaking_scale_percent": 62
+    }
+  },
+  {
+    "image_hex_prefix": "424f4e4f0100d401df63fb26000000007b2261637469766974696573223a7b22636f6f6b223a66616c73652c2263726f73735f65796573223a747275652c2266",
+    "input": {
+      "activities": {
+        "cook": false,
+        "pet": false,
+        "snooze": false
+      },
+      "assistant_text_color": "#00ff00",
+      "blink_max_s": 8.5,
+      "blink_min_s": 1.5,
+      "eye_color": "#ff8800",
+      "eye_gap_px": 24,
+      "eye_height_percent": 80,
+      "eye_width_percent": 120,
+      "idle_delay_max_s": 90,
+      "idle_delay_min_s": 30,
+      "idle_duration_percent": 200,
+      "idle_enabled": false,
+      "listening_scale_percent": 150,
+      "speaking_scale_percent": 50
+    },
+    "name": "custom_profile",
+    "normalized": {
+      "activities": {
+        "cook": false,
+        "cross_eyes": true,
+        "follow_ball": true,
+        "look_around": true,
+        "pet": false,
+        "read_book": true,
+        "resize_eyes": true,
+        "snooze": false,
+        "wander": true
+      },
+      "assistant_text_color": "#00FF00",
+      "blink_max_s": 8.5,
+      "blink_min_s": 1.5,
+      "eye_color": "#FF8800",
+      "eye_gap_px": 24,
+      "eye_height_percent": 80,
+      "eye_width_percent": 120,
+      "idle_delay_max_s": 90,
+      "idle_delay_min_s": 30,
+      "idle_duration_percent": 200,
+      "idle_enabled": false,
+      "listening_scale_percent": 150,
+      "speaking_scale_percent": 50
+    }
+  },
+  {
+    "image_hex_prefix": "424f4e4f0100d2018e5923f0000000007b2261637469766974696573223a7b22636f6f6b223a747275652c2263726f73735f65796573223a747275652c22666f",
+    "input": {
+      "activities": {
+        "look_around": false,
+        "wander": "no"
+      },
+      "blink_max_s": 3,
+      "blink_min_s": 9,
+      "bogus": 1,
+      "eye_color": "red",
+      "eye_gap_px": 1,
+      "eye_height_percent": 10,
+      "eye_width_percent": 500,
+      "idle_delay_max_s": 10,
+      "idle_delay_min_s": 900,
+      "idle_duration_percent": 1000,
+      "idle_enabled": "yes",
+      "listening_scale_percent": 50,
+      "speaking_scale_percent": 200
+    },
+    "name": "out_of_range_profile",
+    "normalized": {
+      "activities": {
+        "cook": true,
+        "cross_eyes": true,
+        "follow_ball": true,
+        "look_around": false,
+        "pet": true,
+        "read_book": true,
+        "resize_eyes": true,
+        "snooze": true,
+        "wander": true
+      },
+      "assistant_text_color": "#FFFFFF",
+      "blink_max_s": 9.0,
+      "blink_min_s": 3.0,
+      "eye_color": "#7DF9FF",
+      "eye_gap_px": 6,
+      "eye_height_percent": 50,
+      "eye_width_percent": 150,
+      "idle_delay_max_s": 600,
+      "idle_delay_min_s": 10,
+      "idle_duration_percent": 400,
+      "idle_enabled": true,
+      "listening_scale_percent": 100,
+      "speaking_scale_percent": 100
+    }
+  }
+]
