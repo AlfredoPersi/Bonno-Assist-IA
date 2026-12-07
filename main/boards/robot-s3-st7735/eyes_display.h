@@ -83,6 +83,7 @@ private:
     bool subtitle_hidden_by_listening_ = false;
     int64_t last_activity_ms_ = 0;
     int64_t next_idle_delay_ms_ = 0;
+    int duration_accumulator_ = 0;
 
     static const EyeShape& ShapeForEmotion(const char* emotion);
     static void OnBlinkTimer(lv_timer_t* timer);
@@ -99,7 +100,9 @@ private:
     void StepBlinkCycle();
 
     void RegisterUserActivity();
+    int RandomIdleDelayMs() const;
     void StepIdle();
+    bool StepActiveActivity();
     void StartRandomActivity();
     void StopIdleActivity();
     void HideAllProps();

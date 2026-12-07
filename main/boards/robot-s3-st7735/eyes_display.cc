@@ -21,8 +21,6 @@ constexpr int kBlinkClosedMs = 110;
 constexpr int kClosedEyeHeight = 4;
 
 constexpr int kIdleTickMs = 50;
-constexpr int kIdleStartMinMs = 20000;
-constexpr int kIdleStartMaxMs = 40000;
 constexpr int kBallSize = 7;
 constexpr int kBallAreaTop = 76;
 constexpr int kBallAreaMargin = 4;
@@ -83,10 +81,6 @@ constexpr int kLookAroundSteps = sizeof(kLookAroundPath) / sizeof(kLookAroundPat
 
 const SizeKeyframe kResizePath[] = {{100, 100}, {150, 50}, {70, 140}, {140, 135}, {55, 55}, {120, 80}, {100, 100}};
 constexpr int kResizeSegments = sizeof(kResizePath) / sizeof(kResizePath[0]) - 1;
-
-int RandomIdleDelayMs() {
-    return kIdleStartMinMs + static_cast<int>(esp_random() % (kIdleStartMaxMs - kIdleStartMinMs));
-}
 
 const lv_color_t kBackground = LV_COLOR_MAKE(0x00, 0x00, 0x00);
 const lv_color_t kUserTextColor = LV_COLOR_MAKE(0x9A, 0xA5, 0xB1);
@@ -424,6 +418,14 @@ bool EyesDisplay::SetEmotion(const char* emotion) {
     return true;
 }
 
+int EyesDisplay::RandomIdleDelayMs() const {
+    const int span_ms = config_.idle_delay_max_ms - config_.idle_delay_min_ms;
+    if (span_ms <= 0) {
+        return config_.idle_delay_min_ms;
+    }
+    return config_.idle_delay_min_ms + static_cast<int>(esp_random() % span_ms);
+}
+
 void EyesDisplay::OnIdleTimer(lv_timer_t* timer) {
     static_cast<EyesDisplay*>(lv_timer_get_user_data(timer))->StepIdle();
 }
@@ -435,6 +437,7 @@ void EyesDisplay::RegisterUserActivity() {
 }
 
 void EyesDisplay::StopIdleActivity() {
+    duration_accumulator_ = 0;
     if (activity_ == IdleActivity::kNone) {
         return;
     }
@@ -482,8 +485,19 @@ void EyesDisplay::StartRandomActivity() {
     const IdleActivity options[] = {IdleActivity::kLookAround, IdleActivity::kFollowBall, IdleActivity::kSnooze,
                                     IdleActivity::kCrossEyes,  IdleActivity::kWander,     IdleActivity::kResizeEyes,
                                     IdleActivity::kReadBook,   IdleActivity::kPet,        IdleActivity::kCook};
-    activity_ = options[esp_random() % (sizeof(options) / sizeof(options[0]))];
+    IdleActivity enabled[sizeof(options) / sizeof(options[0])];
+    int enabled_count = 0;
+    for (size_t i = 0; i < sizeof(options) / sizeof(options[0]); ++i) {
+        if ((config_.activities_mask >> i) & 1) {
+            enabled[enabled_count++] = options[i];
+        }
+    }
+    if (enabled_count == 0) {
+        return;
+    }
+    activity_ = enabled[esp_random() % enabled_count];
     activity_tick_ = 0;
+    duration_accumulator_ = 0;
     wander_next_change_tick_ = 0;
 
     switch (activity_) {
@@ -543,8 +557,8 @@ void EyesDisplay::StepIdle() {
         return;
     }
     if (activity_ == IdleActivity::kNone) {
-        const bool can_start = device_idle && neutral_ && !eyes_closed_ &&
-                               now - last_activity_ms_ >= next_idle_delay_ms_;
+        const bool can_start = config_.idle_enabled && config_.activities_mask != 0 && device_idle && neutral_ &&
+                               !eyes_closed_ && now - last_activity_ms_ >= next_idle_delay_ms_;
         if (can_start) {
             StartRandomActivity();
             ESP_LOGI(TAG, "Idle activity started: %d", static_cast<int>(activity_));
@@ -552,37 +566,12 @@ void EyesDisplay::StepIdle() {
         return;
     }
 
-    bool still_running = false;
-    switch (activity_) {
-        case IdleActivity::kLookAround:
-            still_running = StepLookAround();
-            break;
-        case IdleActivity::kFollowBall:
-            still_running = StepFollowBall();
-            break;
-        case IdleActivity::kSnooze:
-            still_running = StepSnooze();
-            break;
-        case IdleActivity::kCrossEyes:
-            still_running = StepCrossEyes();
-            break;
-        case IdleActivity::kWander:
-            still_running = StepWander();
-            break;
-        case IdleActivity::kResizeEyes:
-            still_running = StepResizeEyes();
-            break;
-        case IdleActivity::kReadBook:
-            still_running = StepReadBook();
-            break;
-        case IdleActivity::kPet:
-            still_running = StepPet();
-            break;
-        case IdleActivity::kCook:
-            still_running = StepCook();
-            break;
-        case IdleActivity::kNone:
-            break;
+    bool still_running = true;
+    const int percent = std::max(1, config_.idle_duration_percent);
+    duration_accumulator_ += 100;
+    while (still_running && duration_accumulator_ >= percent) {
+        duration_accumulator_ -= percent;
+        still_running = StepActiveActivity();
     }
 
     if (!still_running) {
@@ -590,6 +579,32 @@ void EyesDisplay::StepIdle() {
         last_activity_ms_ = now;
         next_idle_delay_ms_ = RandomIdleDelayMs();
     }
+}
+
+bool EyesDisplay::StepActiveActivity() {
+    switch (activity_) {
+        case IdleActivity::kLookAround:
+            return StepLookAround();
+        case IdleActivity::kFollowBall:
+            return StepFollowBall();
+        case IdleActivity::kSnooze:
+            return StepSnooze();
+        case IdleActivity::kCrossEyes:
+            return StepCrossEyes();
+        case IdleActivity::kWander:
+            return StepWander();
+        case IdleActivity::kResizeEyes:
+            return StepResizeEyes();
+        case IdleActivity::kReadBook:
+            return StepReadBook();
+        case IdleActivity::kPet:
+            return StepPet();
+        case IdleActivity::kCook:
+            return StepCook();
+        case IdleActivity::kNone:
+            return false;
+    }
+    return false;
 }
 
 bool EyesDisplay::StepLookAround() {
