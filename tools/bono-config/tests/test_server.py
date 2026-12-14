@@ -167,5 +167,36 @@ class HttpContentTypeTest(unittest.TestCase):
         self.assertEqual(status, 400)
 
 
+class StaticScriptsTest(unittest.TestCase):
+    def setUp(self):
+        self.httpd = server.make_server(0)
+        self.port = self.httpd.server_address[1]
+        server.ConfigRequestHandler.allowed_hosts = frozenset({f"127.0.0.1:{self.port}"})
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+
+    def tearDown(self):
+        self.httpd.shutdown()
+        self.httpd.server_close()
+
+    def _get(self, path):
+        connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        connection.request("GET", path, headers={"Host": f"127.0.0.1:{self.port}"})
+        response = connection.getresponse()
+        result = response.status, response.getheader("Content-Type"), response.read()
+        connection.close()
+        return result
+
+    def test_preview_scripts_are_served_as_javascript(self):
+        for path in ("/preview_engine.js", "/preview_render.js"):
+            status, content_type, body = self._get(path)
+            self.assertEqual(status, 200)
+            self.assertEqual(content_type, "application/javascript; charset=utf-8")
+            self.assertTrue(body)
+
+    def test_unknown_path_and_traversal_return_404(self):
+        for path in ("/nope.js", "/../server.py", "/preview_engine.js/../server.py"):
+            self.assertEqual(self._get(path)[0], 404)
+
+
 if __name__ == "__main__":
     unittest.main()

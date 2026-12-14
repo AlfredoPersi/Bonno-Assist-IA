@@ -20,6 +20,10 @@ import bono_image
 BASE_DIR = Path(__file__).resolve().parent
 PROFILES_DIR = BASE_DIR / "profiles"
 INDEX_PATH = BASE_DIR / "index.html"
+STATIC_SCRIPTS = {
+    "/preview_engine.js": BASE_DIR / "preview_engine.js",
+    "/preview_render.js": BASE_DIR / "preview_render.js",
+}
 DEFAULT_PORT = 8765
 APPLY_TIMEOUT_S = 60
 PROFILE_NAME_PATTERN = re.compile(r"[A-Za-z0-9 _-]{1,40}")
@@ -189,6 +193,13 @@ class ConfigRequestHandler(BaseHTTPRequestHandler):
             data = INDEX_PATH.read_bytes()
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+        elif self.path in STATIC_SCRIPTS:
+            data = STATIC_SCRIPTS[self.path].read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/javascript; charset=utf-8")
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
             self.wfile.write(data)

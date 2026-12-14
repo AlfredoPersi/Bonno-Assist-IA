@@ -4,6 +4,7 @@
 #include "audio_codec.h"
 #include "board.h"
 #include "cjson_utils.h"
+#include "conversation_end_phrase.h"
 #include "display.h"
 #include "mcp_server.h"
 #include "mqtt_protocol.h"
@@ -718,6 +719,13 @@ void Application::InitializeProtocol() {
                     display->AddTextGlyphs(glyphs, bpp);
                     display->SetChatMessage("user", message.c_str());
                 });
+                if (IsConversationEndPhrase(text->valuestring)) {
+                    Schedule([this]() {
+                        ESP_LOGI(TAG, "End-of-conversation phrase, closing audio channel");
+                        AbortSpeaking(kAbortReasonNone);
+                        protocol_->CloseAudioChannel();
+                    });
+                }
             }
         } else if (strcmp(type->valuestring, "llm") == 0) {
             auto emotion = cJSON_GetObjectItem(root, "emotion");

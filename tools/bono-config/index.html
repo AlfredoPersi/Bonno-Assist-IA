@@ -3,13 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Configurar Bono</title>
+<title>Configurar Bonno</title>
 <style>
 :root{color-scheme:light dark;--bg:#f4f5f7;--card:#fff;--fg:#1b1d21;--muted:#666d78;--line:#d6d9df;--accent:#0a7ea4;--ok:#1d7a3a;--okbg:#e1f4e7;--err:#a31f1f;--errbg:#fbe4e4}
 @media(prefers-color-scheme:dark){:root{--bg:#14161a;--card:#1e2126;--fg:#eceef1;--muted:#98a0ab;--line:#33383f;--accent:#4cc3e8;--ok:#7be39a;--okbg:#17321f;--err:#ff9a9a;--errbg:#3a1b1b}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,sans-serif}
-main{max-width:760px;margin:0 auto;padding:16px}
+main{max-width:1200px;margin:0 auto;padding:16px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 440px;gap:16px;align-items:start}
+.preview{position:sticky;top:16px}
+@media(max-width:900px){.layout{grid-template-columns:1fr}.preview{position:static;order:-1}}
 h1{font-size:1.4rem;margin:.2em 0 .8em}
 section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:14px}
 h2{font-size:1rem;margin:0 0 10px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
@@ -30,11 +33,19 @@ button:disabled{opacity:.55;cursor:wait}
 #banner.error{display:block;background:var(--errbg);color:var(--err)}
 #banner pre{white-space:pre-wrap;word-break:break-word;font-size:.8rem;margin:8px 0 0;color:var(--fg)}
 #saveRow{display:none}
+.screen{display:block;width:384px;max-width:100%;aspect-ratio:1;margin:0 auto;background:#000;border:2px solid var(--line);border-radius:14px;image-rendering:pixelated}
+#previewStatus{text-align:center;color:var(--muted);font-size:.9rem;margin:8px 0}
+.preview .row>input[type=text]{flex:1 1 200px}
+.grid .activity{display:flex;align-items:center;gap:8px}
+.grid .activity label{flex:1}
+.playBtn{padding:2px 9px;font-size:.85rem;line-height:1.3}
 </style>
 </head>
 <body>
 <main>
-<h1>Configurar Bono</h1>
+<h1>Configurar Bonno</h1>
+<div class="layout">
+<div class="config">
 <div id="banner" role="status"><strong id="bannerText"></strong><details id="logBox" hidden><summary>Registro de esptool</summary><pre id="log"></pre></details></div>
 
 <section>
@@ -84,7 +95,31 @@ button:disabled{opacity:.55;cursor:wait}
 </div>
 <button type="button" class="primary" id="applyBtn">Aplicar a Bono</button>
 </section>
+</div>
+<aside class="preview">
+<section>
+<h2>Vista previa de Bonno</h2>
+<canvas id="screen" class="screen" width="128" height="128"></canvas>
+<div id="previewStatus" role="status">Quieto</div>
+<div class="row">
+<label for="emotionSelect">Emocion</label>
+<select id="emotionSelect"></select>
+</div>
+<div class="row">
+<button type="button" id="listeningBtn">Escuchando</button>
+<button type="button" id="speakingBtn">Hablando</button>
+<button type="button" id="idleBtn">Reposo</button>
+<button type="button" id="stopBtn">Detener</button>
+</div>
+<div class="row">
+<input type="text" id="sampleText" value="Hola, soy Bonno. ¿En qué te ayudo?" maxlength="120" aria-label="Texto de ejemplo">
+</div>
+</section>
+</aside>
+</div>
 </main>
+<script src="/preview_engine.js"></script>
+<script src="/preview_render.js"></script>
 <script>
 const SLIDERS = {
   eyeSliders: [["eye_width_percent","Ancho de los ojos","%"],["eye_height_percent","Alto de los ojos","%"],["eye_gap_px","Separacion entre ojos","px"]],
@@ -118,9 +153,11 @@ function buildControls() {
     }
   }
   for (const [key, label] of ACTIVITIES) {
-    const l = document.createElement("label");
-    l.innerHTML = `<input type="checkbox" data-activity="${key}"> ${label}`;
-    $("activities").appendChild(l);
+    const item = document.createElement("div");
+    item.className = "activity";
+    item.innerHTML = `<label><input type="checkbox" data-activity="${key}"> ${label}</label><button type="button" class="playBtn" data-play="${key}" title="Reproducir en la vista previa" aria-label="Reproducir: ${label}">▶</button>`;
+    $("activities").appendChild(item);
+    item.querySelector("button").onclick = () => playActivity(key);
   }
 }
 
@@ -134,6 +171,7 @@ function setForm(config) {
     input.dispatchEvent(new Event("input"));
   }
   document.querySelectorAll("[data-activity]").forEach(box => { box.checked = !!config.activities[box.dataset.activity]; });
+  syncEngineConfig();
 }
 
 function readForm() {
@@ -221,12 +259,80 @@ $("applyBtn").onclick = async () => {
   }
 };
 
+const EMOTIONS = ["neutral","relaxed","confident","cool","sleepy","happy","laughing","funny","loving","delicious","kissy","silly","winking","sad","crying","embarrassed","angry","surprised","shocked","thinking","confused"];
+const PREVIEW_TICK_MS = 50;
+const PREVIEW_MOTION_TICK_MS = 25;
+const MAX_CATCHUP_TICKS = 5;
+let engine = null;
+
+function syncEngineConfig() {
+  if (engine) engine.setConfig(readForm());
+}
+
+function resetPreviewState() {
+  engine.stopActivity();
+  engine.setAttention("idle");
+  engine.setEmotion("neutral");
+  $("emotionSelect").value = "neutral";
+}
+
+function playActivity(key) {
+  if (!engine) return;
+  resetPreviewState();
+  engine.startActivity(key);
+}
+
+function updatePreviewStatus() {
+  const key = engine.activity();
+  const entry = ACTIVITIES.find(([activityKey]) => activityKey === key);
+  $("previewStatus").textContent = entry ? "Reproduciendo: " + entry[1] : "Quieto";
+}
+
+function startPreview() {
+  const ctx = $("screen").getContext("2d");
+  engine = window.BonnoPreview.createEngine(readForm(), Math.random);
+  fillSelect($("emotionSelect"), EMOTIONS, "");
+  $("emotionSelect").onchange = () => engine.setEmotion($("emotionSelect").value);
+  $("listeningBtn").onclick = () => engine.setAttention("listening");
+  $("speakingBtn").onclick = () => {
+    engine.setAttention("speaking");
+    engine.setSubtitle($("sampleText").value, "assistant");
+  };
+  $("idleBtn").onclick = () => engine.setAttention("idle");
+  $("stopBtn").onclick = () => { resetPreviewState(); engine.setSubtitle("", "assistant"); };
+  document.querySelector("main").addEventListener("input", syncEngineConfig);
+  document.querySelector("main").addEventListener("change", syncEngineConfig);
+  let lastTime = performance.now();
+  let pendingMs = 0;
+  let motionPendingMs = 0;
+  const loop = now => {
+    const elapsedMs = now - lastTime;
+    lastTime = now;
+    pendingMs = Math.min(pendingMs + elapsedMs, PREVIEW_TICK_MS * MAX_CATCHUP_TICKS);
+    motionPendingMs = Math.min(motionPendingMs + elapsedMs, PREVIEW_MOTION_TICK_MS * MAX_CATCHUP_TICKS * 2);
+    while (motionPendingMs >= PREVIEW_MOTION_TICK_MS) {
+      motionPendingMs -= PREVIEW_MOTION_TICK_MS;
+      engine.stepMotion();
+    }
+    while (pendingMs >= PREVIEW_TICK_MS) {
+      pendingMs -= PREVIEW_TICK_MS;
+      engine.step();
+      engine.stepBlink(PREVIEW_TICK_MS);
+    }
+    window.BonnoPreviewRender.draw(ctx, engine.frame());
+    updatePreviewStatus();
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+
 guarded(async () => {
   const payload = await api("GET", "/api/defaults");
   ranges = payload.ranges;
   defaults = payload.defaults;
   buildControls();
   setForm(defaults);
+  startPreview();
   await Promise.all([refreshProfiles(), refreshPorts()]);
 });
 </script>

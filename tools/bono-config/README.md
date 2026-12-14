@@ -67,3 +67,13 @@ Después de esto, ya no hace falta volver a flashear el firmware para cambiar la
 | Color del texto del asistente | `assistant_text_color` | `#RRGGBB` | `#FFFFFF` |
 
 Actividades individuales (`activities`, cada una true / false, todas true por defecto): `look_around`, `follow_ball`, `snooze`, `cross_eyes`, `wander`, `resize_eyes`, `read_book`, `pet`, `cook`.
+
+## Vista previa
+
+A la derecha de la pantalla hay una vista previa en vivo de Bonno (canvas de 128x128 escalado) que reproduce la lógica de `eyes_display.cc`. Se actualiza al mover cualquier control, sin aplicar nada al dispositivo.
+
+- Selector de emoción, botones "Escuchando", "Hablando" (con el texto de ejemplo en el color del asistente), "Reposo" y "Detener".
+- El botón ▶ junto a cada actividad en reposo la reproduce una vez en la vista previa, con la duración escalada por "Duración de actividades".
+- El parpadeo es automático y usa los tiempos configurados.
+
+El motor está en `preview_engine.js` (pruebas: `node --test tools/bono-config/tests/test_preview_engine.mjs`) y el dibujo en `preview_render.js`.

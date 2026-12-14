@@ -17,7 +17,15 @@ namespace {
 
 constexpr int kEyeCenterY = -22;
 constexpr int kSubtitleHeight = 64;
-constexpr int kBlinkClosedMs = 110;
+constexpr int kBlinkClosedMs = 150;
+constexpr int kMotionTickMs = 25;
+constexpr int kMotionEasePercent = 40;
+constexpr int kPropEasePercent = 50;
+constexpr int kFadeStepPercent = 15;
+constexpr int kSteamFadeOutStep = 12;
+constexpr int kSteamCycleSteps = 14;
+constexpr int kBlinkStepPercent = 34;
+constexpr int kLaughSteps = 12;
 constexpr int kClosedEyeHeight = 4;
 
 constexpr int kIdleTickMs = 50;
@@ -65,6 +73,27 @@ constexpr int kListeningOffsetY = 22;
 constexpr int kSpeakingOffsetY = -22;
 constexpr int kAttentionScaleStep = 7;
 constexpr int kAttentionOffsetStep = 3;
+
+const int kLaughOffsets[kLaughSteps] = {0, -1, -2, -2, -1, 0, 1, 2, 2, 1, 0, 0};
+
+const int kZzzBaseX[] = {88, 98, 108};
+const int kZzzBaseY[] = {50, 36, 20};
+constexpr int kZzzSizes[] = {8, 10, 13};
+constexpr int kZzzThickness = 3;
+constexpr int kZzzDotStep = 2;
+
+int EaseTowardPercent(int current, int target, int percent) {
+    const int delta = target - current;
+    if (delta == 0) {
+        return current;
+    }
+    const int step = delta * percent / 100;
+    return current + (step != 0 ? step : (delta > 0 ? 1 : -1));
+}
+
+int EaseToward(int current, int target) {
+    return EaseTowardPercent(current, target, kMotionEasePercent);
+}
 
 struct GazeTarget {
     int x;
@@ -123,19 +152,40 @@ lv_obj_t* CreateScene(int x, int y, int width, int height) {
     lv_obj_set_style_pad_all(scene, 0, 0);
     lv_obj_add_flag(scene, LV_OBJ_FLAG_OVERFLOW_VISIBLE);
     lv_obj_add_flag(scene, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_style_opa(scene, LV_OPA_TRANSP, 0);
     return scene;
 }
 
-void SetVisible(lv_obj_t* object, bool visible) {
-    if (visible) {
-        lv_obj_remove_flag(object, LV_OBJ_FLAG_HIDDEN);
-    } else {
-        lv_obj_add_flag(object, LV_OBJ_FLAG_HIDDEN);
-    }
+void HideTransparent(lv_obj_t* object) {
+    lv_obj_add_flag(object, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_style_opa(object, LV_OPA_TRANSP, 0);
 }
 
 int Lerp(int from, int to, int percent) {
     return from + (to - from) * percent / 100;
+}
+
+bool EaseProp(int& shown, int target) {
+    const int before = shown;
+    shown = EaseTowardPercent(shown, target, kPropEasePercent);
+    return shown != before;
+}
+
+void SetFadeTarget(lv_obj_t* object, int& target_percent, bool visible) {
+    target_percent = visible ? 100 : 0;
+    if (visible && lv_obj_has_flag(object, LV_OBJ_FLAG_HIDDEN)) {
+        lv_obj_remove_flag(object, LV_OBJ_FLAG_HIDDEN);
+    }
+}
+
+void StepFade(lv_obj_t* object, int& shown_percent, int target_percent) {
+    if (shown_percent != target_percent) {
+        shown_percent += std::clamp(target_percent - shown_percent, -kFadeStepPercent, kFadeStepPercent);
+        lv_obj_set_style_opa(object, shown_percent * LV_OPA_COVER / 100, 0);
+    }
+    if (shown_percent == 0 && target_percent == 0 && !lv_obj_has_flag(object, LV_OBJ_FLAG_HIDDEN)) {
+        lv_obj_add_flag(object, LV_OBJ_FLAG_HIDDEN);
+    }
 }
 
 struct NamedShape {
@@ -178,6 +228,10 @@ EyesDisplay::~EyesDisplay() {
     if (idle_timer_ != nullptr) {
         lv_timer_delete(idle_timer_);
         idle_timer_ = nullptr;
+    }
+    if (motion_timer_ != nullptr) {
+        lv_timer_delete(motion_timer_);
+        motion_timer_ = nullptr;
     }
 }
 
@@ -226,18 +280,29 @@ void EyesDisplay::SetupUI() {
     next_idle_delay_ms_ = RandomIdleDelayMs();
     blink_timer_ = lv_timer_create(OnBlinkTimer, config_.blink_max_ms, this);
     idle_timer_ = lv_timer_create(OnIdleTimer, kIdleTickMs, this);
+    motion_timer_ = lv_timer_create(OnMotionTimer, kMotionTickMs, this);
 }
 
 void EyesDisplay::CreateProps() {
     ball_ = CreateBlock(lv_screen_active(), 0, 0, kBallSize, kBallSize, LV_RADIUS_CIRCLE, kBallColor);
-    lv_obj_add_flag(ball_, LV_OBJ_FLAG_HIDDEN);
+    HideTransparent(ball_);
 
-    const char* zzz_text[] = {"z", "z", "Z"};
+    const lv_color_t zzz_color = lv_color_hex(config_.eye_color_rgb);
     for (int i = 0; i < 3; ++i) {
-        zzz_[i] = lv_label_create(lv_screen_active());
-        lv_label_set_text(zzz_[i], zzz_text[i]);
-        lv_obj_set_style_text_color(zzz_[i], lv_color_hex(config_.eye_color_rgb), 0);
-        lv_obj_add_flag(zzz_[i], LV_OBJ_FLAG_HIDDEN);
+        const int size = kZzzSizes[i];
+        const int span = size - kZzzThickness;
+        zzz_[i] = CreateScene(kZzzBaseX[i], kZzzBaseY[i], size, size);
+        HideTransparent(zzz_[i]);
+        CreateBlock(zzz_[i], 0, 0, size, kZzzThickness, kZzzThickness / 2, zzz_color);
+        CreateBlock(zzz_[i], 0, span, size, kZzzThickness, kZzzThickness / 2, zzz_color);
+        int dot = 0;
+        for (; dot <= span; dot += kZzzDotStep) {
+            CreateBlock(zzz_[i], span - dot, dot, kZzzThickness, kZzzThickness, LV_RADIUS_CIRCLE, zzz_color);
+        }
+        if (dot - kZzzDotStep != span) {
+            CreateBlock(zzz_[i], 0, span, kZzzThickness, kZzzThickness, LV_RADIUS_CIRCLE, zzz_color);
+        }
+        zzz_view_y_[i] = {kZzzBaseY[i], kZzzBaseY[i]};
     }
 
     CreateBookScene();
@@ -268,12 +333,18 @@ void EyesDisplay::CreateBookScene() {
         CreateBlock(book_scene_, 38, 5 + line * 6, 21, 2, 1, kTextLineColor);
     }
     book_flip_page_ = CreateBlock(book_scene_, 32, 0, 2, 24, 2, kFlipPageColor);
-    lv_obj_add_flag(book_flip_page_, LV_OBJ_FLAG_HIDDEN);
+    HideTransparent(book_flip_page_);
+    flip_view_w_ = {2, 2};
+    flip_view_x_ = {31, 31};
+    lv_obj_set_pos(book_flip_page_, 31, 0);
 }
 
 void EyesDisplay::CreatePetScene() {
     pet_scene_ = CreateScene(kPetStartX, kPetBaseY, 28, 28);
     pet_tail_ = CreateBlock(pet_scene_, 22, 12, 4, 12, 2, kCatColor);
+    pet_view_x_ = {kPetStartX, kPetStartX};
+    pet_view_y_ = {kPetBaseY, kPetBaseY};
+    pet_tail_view_y_ = {12, 12};
     CreateBlock(pet_scene_, 2, 12, 20, 14, 7, kCatColor);
     CreateBlock(pet_scene_, 3, 3, 18, 14, 7, kCatColor);
     CreateBlock(pet_scene_, 3, 0, 5, 6, 1, kCatEarColor);
@@ -289,12 +360,18 @@ void EyesDisplay::CreateCookScene() {
     CreateBlock(cook_scene_, 86, 108, 24, 4, 2, kWoodColor);
     for (int i = 0; i < 3; ++i) {
         flame_[i] = CreateBlock(cook_scene_, 40 + i * 14, 116, 6, 8, 3, kFlameOrange);
+        flame_view_y_[i] = {116, 116};
+        flame_view_h_[i] = {8, 8};
     }
     for (int i = 0; i < 2; ++i) {
         steam_[i] = CreateBlock(cook_scene_, 54 + i * 14, 90, 3, 8, 1, kSteamColor);
-        lv_obj_add_flag(steam_[i], LV_OBJ_FLAG_HIDDEN);
+        HideTransparent(steam_[i]);
+        steam_view_y_[i] = {90, 90};
     }
     food_ = CreateBlock(cook_scene_, 44, kCookRestY, 28, 6, 3, kFoodRawColor);
+    food_view_y_ = {kCookRestY, kCookRestY};
+    food_view_h_ = {6, 6};
+    food_cooked_percent_ = {0, 0};
 }
 
 void EyesDisplay::CreateEyes() {
@@ -349,40 +426,197 @@ void EyesDisplay::CreateSubtitle() {
     lv_label_set_text(subtitle_label_, "");
 }
 
-void EyesDisplay::ApplyShape() {
+EyesDisplay::EyeGeometry EyesDisplay::ComputeTargetGeometry() const {
     const int max_eye_width = LV_HOR_RES / 2 - config_.eye_gap_px / 2 - 1;
-    const int eye_width = std::clamp(shape_.width * eye_width_percent_ * attention_scale_percent_ / 10000 *
-                                         config_.eye_width_percent / 100,
-                                     kClosedEyeHeight, max_eye_width);
-    const int open_height = std::max(kClosedEyeHeight, shape_.height * eye_openness_percent_ * attention_scale_percent_ /
-                                                           10000 * config_.eye_height_percent / 100);
-    const int eye_height = eyes_closed_ ? kClosedEyeHeight : open_height;
+    EyeGeometry geometry{};
+    geometry.width = std::clamp(shape_.width * eye_width_percent_ * attention_scale_percent_ / 10000 *
+                                    config_.eye_width_percent / 100,
+                                kClosedEyeHeight, max_eye_width);
+    geometry.open_height = std::max(kClosedEyeHeight, shape_.height * eye_openness_percent_ * attention_scale_percent_ /
+                                                          10000 * config_.eye_height_percent / 100);
+    geometry.radius = shape_.radius;
     const int gaze_x = shape_.gaze_x + idle_gaze_x_ + activity_gaze_x_;
     const int gaze_y = shape_.gaze_y + activity_gaze_y_;
-    const int bottom_cover = shape_.bottom_lid_cover + bottom_cover_boost_;
+    for (int side = 0; side < 2; ++side) {
+        const int direction = side == 0 ? -1 : 1;
+        geometry.center_x[side] =
+            direction * (config_.eye_gap_px / 2 + geometry.width / 2) + gaze_x - direction * cross_eye_offset_;
+    }
+    geometry.center_y = kEyeCenterY + gaze_y + attention_offset_y_;
+    geometry.top_cover = shape_.top_lid_cover;
+    geometry.top_tilt_deg = shape_.top_lid_tilt_deg;
+    geometry.bottom_cover = shape_.bottom_lid_cover + bottom_cover_boost_;
+    return geometry;
+}
+
+void EyesDisplay::ApplyShape() {
+    target_geometry_ = ComputeTargetGeometry();
+    blink_target_percent_ = eyes_closed_ ? 0 : 100;
+    if (!geometry_initialized_) {
+        shown_geometry_ = target_geometry_;
+        blink_openness_percent_ = blink_target_percent_;
+        geometry_initialized_ = true;
+        RenderGeometry();
+    }
+}
+
+void EyesDisplay::RenderGeometry() {
+    const EyeGeometry& geometry = shown_geometry_;
+    const int eye_height =
+        kClosedEyeHeight + (geometry.open_height - kClosedEyeHeight) * blink_openness_percent_ / 100;
+    const int center_y = geometry.center_y + laugh_offset_y_;
 
     for (int side = 0; side < 2; ++side) {
         const int direction = side == 0 ? -1 : 1;
-        const int center_x = direction * (config_.eye_gap_px / 2 + eye_width / 2) + gaze_x - direction * cross_eye_offset_;
 
-        lv_obj_set_size(eye_[side], eye_width, eye_height);
-        lv_obj_set_style_radius(eye_[side], std::min({shape_.radius, eye_height / 2, eye_width / 2}), 0);
-        lv_obj_align(eye_[side], LV_ALIGN_CENTER, center_x, kEyeCenterY + gaze_y + attention_offset_y_);
+        lv_obj_set_size(eye_[side], geometry.width, eye_height);
+        lv_obj_set_style_radius(eye_[side], std::min({geometry.radius, eye_height / 2, geometry.width / 2}), 0);
+        lv_obj_align(eye_[side], LV_ALIGN_CENTER, geometry.center_x[side], center_y);
 
-        const int lid_width = eye_width * 2;
-        const int lid_height = open_height;
+        const int lid_width = geometry.width * 2;
+        const int lid_height = geometry.open_height;
         lv_obj_set_size(top_lid_[side], lid_width, lid_height);
-        lv_obj_set_pos(top_lid_[side], -eye_width / 2, shape_.top_lid_cover - lid_height);
-        lv_obj_set_style_transform_rotation(top_lid_[side], direction * shape_.top_lid_tilt_deg * 10, 0);
-        lv_obj_set_style_bg_opa(top_lid_[side],
-                                shape_.top_lid_cover > 0 ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+        lv_obj_set_pos(top_lid_[side], -geometry.width / 2, geometry.top_cover - lid_height);
+        lv_obj_set_style_transform_rotation(top_lid_[side], direction * geometry.top_tilt_deg * 10, 0);
+        lv_obj_set_style_bg_opa(top_lid_[side], geometry.top_cover > 0 ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
 
-        const int bottom_width = eye_width * 2;
-        const int bottom_height = open_height * 2;
+        const int bottom_width = geometry.width * 2;
+        const int bottom_height = geometry.open_height * 2;
         lv_obj_set_size(bottom_lid_[side], bottom_width, bottom_height);
-        lv_obj_set_pos(bottom_lid_[side], (eye_width - bottom_width) / 2, open_height - bottom_cover);
-        lv_obj_set_style_bg_opa(bottom_lid_[side], bottom_cover > 0 ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+        lv_obj_set_pos(bottom_lid_[side], (geometry.width - bottom_width) / 2,
+                       geometry.open_height - geometry.bottom_cover);
+        lv_obj_set_style_bg_opa(bottom_lid_[side], geometry.bottom_cover > 0 ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
     }
+}
+
+void EyesDisplay::OnMotionTimer(lv_timer_t* timer) {
+    static_cast<EyesDisplay*>(lv_timer_get_user_data(timer))->StepMotion();
+}
+
+void EyesDisplay::StepMotion() {
+    if (!geometry_initialized_) {
+        return;
+    }
+    bool changed = false;
+
+    const EyeGeometry before = shown_geometry_;
+    shown_geometry_.width = EaseToward(shown_geometry_.width, target_geometry_.width);
+    shown_geometry_.open_height = EaseToward(shown_geometry_.open_height, target_geometry_.open_height);
+    shown_geometry_.radius = EaseToward(shown_geometry_.radius, target_geometry_.radius);
+    shown_geometry_.center_x[0] = EaseToward(shown_geometry_.center_x[0], target_geometry_.center_x[0]);
+    shown_geometry_.center_x[1] = EaseToward(shown_geometry_.center_x[1], target_geometry_.center_x[1]);
+    shown_geometry_.center_y = EaseToward(shown_geometry_.center_y, target_geometry_.center_y);
+    shown_geometry_.top_cover = EaseToward(shown_geometry_.top_cover, target_geometry_.top_cover);
+    shown_geometry_.top_tilt_deg = EaseToward(shown_geometry_.top_tilt_deg, target_geometry_.top_tilt_deg);
+    shown_geometry_.bottom_cover = EaseToward(shown_geometry_.bottom_cover, target_geometry_.bottom_cover);
+    changed = std::memcmp(&before, &shown_geometry_, sizeof(EyeGeometry)) != 0;
+
+    const int blink_delta = std::clamp(blink_target_percent_ - blink_openness_percent_, -kBlinkStepPercent,
+                                       kBlinkStepPercent);
+    if (blink_delta != 0) {
+        blink_openness_percent_ += blink_delta;
+        changed = true;
+    }
+
+    const int laugh_offset = laughing_ ? kLaughOffsets[laugh_tick_++ % kLaughSteps] : 0;
+    if (laugh_offset != laugh_offset_y_) {
+        laugh_offset_y_ = laugh_offset;
+        changed = true;
+    }
+
+    if (changed) {
+        RenderGeometry();
+    }
+
+    StepProps();
+    StepFades();
+}
+
+void EyesDisplay::StepProps() {
+    const bool ball_moved = EaseProp(ball_view_x_.shown, ball_view_x_.target) |
+                            EaseProp(ball_view_y_.shown, ball_view_y_.target);
+    if (ball_moved) {
+        lv_obj_set_pos(ball_, ball_view_x_.shown, ball_view_y_.shown);
+    }
+
+    for (int i = 0; i < 3; ++i) {
+        if (EaseProp(zzz_view_y_[i].shown, zzz_view_y_[i].target)) {
+            lv_obj_set_y(zzz_[i], zzz_view_y_[i].shown);
+        }
+    }
+
+    const bool flip_moved = EaseProp(flip_view_w_.shown, flip_view_w_.target) |
+                            EaseProp(flip_view_x_.shown, flip_view_x_.target);
+    if (flip_moved) {
+        lv_obj_set_size(book_flip_page_, flip_view_w_.shown, 24);
+        lv_obj_set_pos(book_flip_page_, flip_view_x_.shown, 0);
+    }
+
+    const bool pet_moved = EaseProp(pet_view_x_.shown, pet_view_x_.target) |
+                           EaseProp(pet_view_y_.shown, pet_view_y_.target);
+    if (pet_moved) {
+        lv_obj_set_pos(pet_scene_, pet_view_x_.shown, pet_view_y_.shown);
+    }
+    if (EaseProp(pet_tail_view_y_.shown, pet_tail_view_y_.target)) {
+        lv_obj_set_y(pet_tail_, pet_tail_view_y_.shown);
+    }
+
+    for (int i = 0; i < 3; ++i) {
+        const bool flame_moved = EaseProp(flame_view_y_[i].shown, flame_view_y_[i].target) |
+                                 EaseProp(flame_view_h_[i].shown, flame_view_h_[i].target);
+        if (flame_moved) {
+            lv_obj_set_size(flame_[i], 6, flame_view_h_[i].shown);
+            lv_obj_set_y(flame_[i], flame_view_y_[i].shown);
+        }
+    }
+
+    const bool food_changed = EaseProp(food_view_y_.shown, food_view_y_.target) |
+                              EaseProp(food_view_h_.shown, food_view_h_.target) |
+                              EaseProp(food_cooked_percent_.shown, food_cooked_percent_.target);
+    if (food_changed) {
+        ApplyFood();
+    }
+
+    for (int i = 0; i < 2; ++i) {
+        if (EaseProp(steam_view_y_[i].shown, steam_view_y_[i].target)) {
+            lv_obj_set_y(steam_[i], steam_view_y_[i].shown);
+        }
+    }
+}
+
+void EyesDisplay::StepFades() {
+    StepFade(ball_, ball_fade_.shown_percent, ball_fade_.target_percent);
+    for (int i = 0; i < 3; ++i) {
+        StepFade(zzz_[i], zzz_fade_[i].shown_percent, zzz_fade_[i].target_percent);
+    }
+    StepFade(book_scene_, book_fade_.shown_percent, book_fade_.target_percent);
+    StepFade(book_flip_page_, flip_fade_.shown_percent, flip_fade_.target_percent);
+    StepFade(pet_scene_, pet_fade_.shown_percent, pet_fade_.target_percent);
+    StepFade(cook_scene_, cook_fade_.shown_percent, cook_fade_.target_percent);
+    for (int i = 0; i < 2; ++i) {
+        StepFade(steam_[i], steam_fade_[i].shown_percent, steam_fade_[i].target_percent);
+    }
+    StepFade(subtitle_box_, subtitle_fade_.shown_percent, subtitle_fade_.target_percent);
+    if (subtitle_clear_pending_ && subtitle_fade_.shown_percent == 0) {
+        subtitle_clear_pending_ = false;
+        lv_label_set_text(subtitle_label_, "");
+    }
+}
+
+void EyesDisplay::ApplyFood() {
+    const int cooked = food_cooked_percent_.shown;
+    lv_obj_set_size(food_, 28, food_view_h_.shown);
+    lv_obj_set_y(food_, food_view_y_.shown);
+    lv_obj_set_style_bg_color(food_,
+                              lv_color_make(Lerp(kFoodRawColor.red, kFoodCookedColor.red, cooked),
+                                            Lerp(kFoodRawColor.green, kFoodCookedColor.green, cooked),
+                                            Lerp(kFoodRawColor.blue, kFoodCookedColor.blue, cooked)),
+                              0);
+}
+
+void EyesDisplay::UpdateSubtitleFade() {
+    SetFadeTarget(subtitle_box_, subtitle_fade_.target_percent,
+                  !subtitle_hidden_by_activity_ && !subtitle_hidden_by_listening_);
 }
 
 void EyesDisplay::OnBlinkTimer(lv_timer_t* timer) {
@@ -412,6 +646,8 @@ bool EyesDisplay::SetEmotion(const char* emotion) {
     DisplayLockGuard lock(this);
     RegisterUserActivity();
     neutral_ = emotion == nullptr || strcmp(emotion, "neutral") == 0;
+    laughing_ = emotion != nullptr && strcmp(emotion, "laughing") == 0;
+    laugh_tick_ = 0;
     shape_ = ShapeForEmotion(emotion);
     eyes_closed_ = false;
     ApplyShape();
@@ -451,33 +687,33 @@ void EyesDisplay::StopIdleActivity() {
     bottom_cover_boost_ = 0;
     HideAllProps();
     if (subtitle_hidden_by_activity_) {
-        if (!subtitle_hidden_by_listening_) {
-            lv_obj_remove_flag(subtitle_box_, LV_OBJ_FLAG_HIDDEN);
-        }
         subtitle_hidden_by_activity_ = false;
+        UpdateSubtitleFade();
     }
     ApplyShape();
 }
 
 void EyesDisplay::HideAllProps() {
-    lv_obj_add_flag(ball_, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(book_scene_, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(pet_scene_, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(cook_scene_, LV_OBJ_FLAG_HIDDEN);
+    SetFadeTarget(ball_, ball_fade_.target_percent, false);
+    SetFadeTarget(book_scene_, book_fade_.target_percent, false);
+    SetFadeTarget(book_flip_page_, flip_fade_.target_percent, false);
+    SetFadeTarget(pet_scene_, pet_fade_.target_percent, false);
+    SetFadeTarget(cook_scene_, cook_fade_.target_percent, false);
+    for (int i = 0; i < 2; ++i) {
+        SetFadeTarget(steam_[i], steam_fade_[i].target_percent, false);
+    }
     UpdateZzz(0);
 }
 
 void EyesDisplay::HideSubtitleForActivity() {
-    lv_obj_add_flag(subtitle_box_, LV_OBJ_FLAG_HIDDEN);
     subtitle_hidden_by_activity_ = true;
+    UpdateSubtitleFade();
 }
 
 void EyesDisplay::UpdateZzz(int visible_count) {
-    static const int kBaseX[] = {88, 98, 108};
-    static const int kBaseY[] = {50, 36, 20};
     for (int i = 0; i < 3; ++i) {
-        SetVisible(zzz_[i], i < visible_count);
-        lv_obj_set_pos(zzz_[i], kBaseX[i], kBaseY[i] - (activity_tick_ / 6 + i) % 3);
+        SetFadeTarget(zzz_[i], zzz_fade_[i].target_percent, i < visible_count);
+        zzz_view_y_[i].target = kZzzBaseY[i] - (activity_tick_ / 6 + i) % 3;
     }
 }
 
@@ -507,21 +743,36 @@ void EyesDisplay::StartRandomActivity() {
             ball_dx_ = (esp_random() % 2 == 0) ? kBallSpeedX : -kBallSpeedX;
             ball_dy_ = (esp_random() % 2 == 0) ? kBallSpeedY : -kBallSpeedY;
             HideSubtitleForActivity();
+            ball_view_x_ = {ball_x_, ball_x_};
+            ball_view_y_ = {ball_y_, ball_y_};
             lv_obj_set_pos(ball_, ball_x_, ball_y_);
-            lv_obj_remove_flag(ball_, LV_OBJ_FLAG_HIDDEN);
+            SetFadeTarget(ball_, ball_fade_.target_percent, true);
             break;
         case IdleActivity::kReadBook:
             HideSubtitleForActivity();
-            lv_obj_remove_flag(book_scene_, LV_OBJ_FLAG_HIDDEN);
+            SetFadeTarget(book_scene_, book_fade_.target_percent, true);
             break;
         case IdleActivity::kPet:
             pet_x_ = kPetStartX;
+            pet_view_x_ = {kPetStartX, kPetStartX};
+            pet_view_y_ = {kPetBaseY, kPetBaseY};
+            pet_tail_view_y_ = {12, 12};
+            lv_obj_set_pos(pet_scene_, kPetStartX, kPetBaseY);
+            lv_obj_set_y(pet_tail_, 12);
             HideSubtitleForActivity();
-            lv_obj_remove_flag(pet_scene_, LV_OBJ_FLAG_HIDDEN);
+            SetFadeTarget(pet_scene_, pet_fade_.target_percent, true);
             break;
         case IdleActivity::kCook:
+            food_view_y_ = {kCookRestY, kCookRestY};
+            food_view_h_ = {6, 6};
+            food_cooked_percent_ = {0, 0};
+            ApplyFood();
+            for (int i = 0; i < 2; ++i) {
+                steam_fade_[i] = {0, 0};
+                HideTransparent(steam_[i]);
+            }
             HideSubtitleForActivity();
-            lv_obj_remove_flag(cook_scene_, LV_OBJ_FLAG_HIDDEN);
+            SetFadeTarget(cook_scene_, cook_fade_.target_percent, true);
             break;
         default:
             break;
@@ -541,13 +792,15 @@ void EyesDisplay::StepIdle() {
     }
     if (listening && !subtitle_hidden_by_listening_) {
         subtitle_hidden_by_listening_ = true;
-        lv_label_set_text(subtitle_label_, "");
-        lv_obj_add_flag(subtitle_box_, LV_OBJ_FLAG_HIDDEN);
+        subtitle_clear_pending_ = true;
+        UpdateSubtitleFade();
     } else if (!listening && subtitle_hidden_by_listening_) {
         subtitle_hidden_by_listening_ = false;
-        if (!subtitle_hidden_by_activity_) {
-            lv_obj_remove_flag(subtitle_box_, LV_OBJ_FLAG_HIDDEN);
+        if (subtitle_clear_pending_) {
+            subtitle_clear_pending_ = false;
+            lv_label_set_text(subtitle_label_, "");
         }
+        UpdateSubtitleFade();
     }
     if (listening || (speaking && attention_scale_percent_ != 100)) {
         return;
@@ -641,7 +894,8 @@ bool EyesDisplay::StepFollowBall() {
         ball_y_ = max_y;
         ball_dy_ = -std::abs(ball_dy_);
     }
-    lv_obj_set_pos(ball_, ball_x_, ball_y_);
+    ball_view_x_.target = ball_x_;
+    ball_view_y_.target = ball_y_;
 
     const int ball_offset_from_center = ball_x_ + kBallSize / 2 - LV_HOR_RES / 2;
     activity_gaze_x_ = std::clamp(ball_offset_from_center / 6, -kGazeMaxX, kGazeMaxX);
@@ -741,13 +995,19 @@ bool EyesDisplay::StepReadBook() {
         const int flip_step = page_phase - flip_start;
         const int half = kReadFlipTicks / 2;
         const int flip_width = (flip_step < half ? flip_step : kReadFlipTicks - flip_step) * 16 / half + 2;
-        lv_obj_set_size(book_flip_page_, flip_width, 24);
-        lv_obj_set_pos(book_flip_page_, 32 - flip_width / 2, 0);
+        flip_view_w_.target = flip_width;
+        flip_view_x_.target = 32 - flip_width / 2;
+        if (flip_fade_.shown_percent == 0) {
+            flip_view_w_.shown = flip_view_w_.target;
+            flip_view_x_.shown = flip_view_x_.target;
+            lv_obj_set_size(book_flip_page_, flip_view_w_.shown, 24);
+            lv_obj_set_pos(book_flip_page_, flip_view_x_.shown, 0);
+        }
         activity_gaze_x_ = 7;
     } else {
         activity_gaze_x_ = -7 + (page_phase % kReadLineTicks) * 14 / kReadLineTicks;
     }
-    SetVisible(book_flip_page_, flipping);
+    SetFadeTarget(book_flip_page_, flip_fade_.target_percent, flipping);
 
     activity_gaze_y_ = kGazeMaxDown;
     eye_openness_percent_ = 70;
@@ -774,8 +1034,9 @@ bool EyesDisplay::StepPet() {
         hop_offset = (tick / 4) % 2;
     }
 
-    lv_obj_set_pos(pet_scene_, pet_x_, kPetBaseY - hop_offset);
-    lv_obj_set_y(pet_tail_, (tick / 5) % 2 == 0 ? 12 : 8);
+    pet_view_x_.target = pet_x_;
+    pet_view_y_.target = kPetBaseY - hop_offset;
+    pet_tail_view_y_.target = (tick / 5) % 2 == 0 ? 12 : 8;
 
     const bool near_pet = tick >= kPetWalkInTicks - 10 && tick < kPetSitUntilTick + 10;
     bottom_cover_boost_ = near_pet ? kHappyCoverBoost : 0;
@@ -793,8 +1054,8 @@ bool EyesDisplay::StepCook() {
 
     for (int i = 0; i < 3; ++i) {
         const int flame_height = 6 + ((tick / 3 + i) % 3) * 2;
-        lv_obj_set_size(flame_[i], 6, flame_height);
-        lv_obj_set_y(flame_[i], 124 - flame_height);
+        flame_view_h_[i].target = flame_height;
+        flame_view_y_[i].target = 124 - flame_height;
     }
 
     const int toss_ticks = kCookTossCount * kCookTossTicks;
@@ -807,19 +1068,24 @@ bool EyesDisplay::StepCook() {
         const int food_y = kCookRestY - lift + (6 - food_height);
 
         if (phase == 0) {
-            lv_obj_set_style_bg_color(food_, (tick / kCookTossTicks) % 2 == 0 ? kFoodRawColor : kFoodCookedColor, 0);
+            food_cooked_percent_.target = (tick / kCookTossTicks) % 2 == 0 ? 0 : 100;
         }
-        lv_obj_set_size(food_, 28, food_height);
-        lv_obj_set_y(food_, food_y);
+        food_view_h_.target = food_height;
+        food_view_y_.target = food_y;
         activity_gaze_y_ = kGazeMaxDown - (kCookRestY - food_y) * 9 / kCookTossHeight;
         bottom_cover_boost_ = 0;
     } else {
-        lv_obj_set_style_bg_color(food_, kFoodCookedColor, 0);
-        lv_obj_set_size(food_, 28, 6);
-        lv_obj_set_y(food_, kCookRestY);
+        food_cooked_percent_.target = 100;
+        food_view_h_.target = 6;
+        food_view_y_.target = kCookRestY;
         for (int i = 0; i < 2; ++i) {
-            lv_obj_remove_flag(steam_[i], LV_OBJ_FLAG_HIDDEN);
-            lv_obj_set_y(steam_[i], 96 - (tick / 3 + i * 5) % 14);
+            const int cycle_step = (tick / 3 + i * 5) % kSteamCycleSteps;
+            steam_view_y_[i].target = 96 - cycle_step;
+            if (steam_fade_[i].shown_percent == 0) {
+                steam_view_y_[i].shown = steam_view_y_[i].target;
+                lv_obj_set_y(steam_[i], steam_view_y_[i].shown);
+            }
+            SetFadeTarget(steam_[i], steam_fade_[i].target_percent, cycle_step < kSteamFadeOutStep);
         }
         activity_gaze_y_ = kGazeMaxDown - 1;
         bottom_cover_boost_ = kHappyCoverBoost;
@@ -837,6 +1103,7 @@ void EyesDisplay::SetChatMessage(const char* role, const char* content) {
     RegisterUserActivity();
     const bool from_user = role != nullptr && strcmp(role, "user") == 0;
     lv_obj_set_style_text_color(subtitle_label_, from_user ? kUserTextColor : lv_color_hex(config_.assistant_text_color_rgb), 0);
+    subtitle_clear_pending_ = false;
     lv_label_set_text(subtitle_label_, content != nullptr ? content : "");
     lv_obj_scroll_to_y(subtitle_box_, LV_COORD_MAX, LV_ANIM_OFF);
 }
