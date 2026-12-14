@@ -1,3 +1,51 @@
+# Bonno — robot de escritorio con IA
+
+Bonno es un asistente de escritorio con IA basado en el firmware [Xiaozhi](https://github.com/78/xiaozhi-esp32), corriendo en un ESP32-S3 con una pantalla que muestra sus ojos y animaciones.
+
+## Hardware actual
+
+- ESP32-S3 DevKitC-1 N16R8
+- Pantalla ST7735 1.44" 128x128 (SPI), backlight PWM en GPIO13
+- Micrófono INMP441 (I2S)
+- Placa propia: `main/boards/robot-s3-st7735/`
+
+## Lo realizado
+
+- **Ojos animados** (`eyes_display.cc`): emociones con forma propia, parpadeo, mirada y estados (escuchando, hablando, reposo).
+- **Actividades**: pelota, libro (con pasar de página), gato/mascota, cocina con sartén, vapor y comida, dormir con Z gruesas y redondas, subtítulos.
+- **Transiciones suaves en todo**: los valores objetivo se fijan en el tick lógico (50 ms) y los mostrados se interpolan en el tick de movimiento (25 ms). Fundidos por opacidad, sin capas extra por la RAM. Regla del proyecto documentada en `main/boards/robot-s3-st7735/AGENTS.md`.
+- **Risa**: rebote vertical leve solo en la emoción `laughing`.
+- **Frases de cierre**: decir "eso es todo", "gracias" o "listo" cierra la conversación y Bonno deja de escuchar (`main/conversation_end_phrase.*`, con test de host).
+- **Configuración persistente**: partición `bono_cfg` (4 KB, magic `BONO`, CRC32, JSON) cargada al arrancar (`bono_config_loader`/`bono_config_parser`); tabla de particiones en `partitions/bono_16m.csv`.
+- **App de configuración para Mac** (`tools/bono-config/`): servidor local en http://127.0.0.1:8765/ que edita colores, tamaños y perfiles y los aplica por USB con esptool. Incluye **vista previa en vivo** (port en JS del motor de ojos, con los mismos números y aritmética entera que el firmware), botones ▶ por actividad, selector de emoción y subtítulos de prueba. Corre siempre mediante un LaunchAgent.
+- **Brillo** de pantalla ajustable por voz con la herramienta MCP `self.screen.set_brightness`.
+
+## Compilar y flashear
+
+```bash
+. ~/esp/esp-idf/export.sh
+idf.py -p /dev/cu.usbmodem101 flash
+```
+
+La configuración guardada no se pierde al flashear. Para aplicar cambios desde la app, cerrá antes el monitor serie.
+
+## Tests
+
+```bash
+cd tools/bono-config && node --test tests/ && python3 -m unittest discover tests
+```
+
+## Pendiente / ideas
+
+- Reactivar y afinar la palabra de activación (hoy deshabilitada por ruido del micrófono).
+- Corregir deformación de ojos en algunas emociones.
+- Siguiente versión: pantalla ST7789 2.0" 240x320, amplificador MAX98357A de 3 W y parlante de 4 Ω (hay que reescalar las coordenadas de ojos y props).
+- Altavoz/voz, IR y más animaciones.
+
+---
+
+# Xiaozhi (README original)
+
 # An MCP-based Chatbot
 
 (English | [中文](README_zh.md) | [日本語](README_ja.md))

@@ -1,0 +1,152 @@
+{
+  "main/boards/robot-s3-st7735/bono_config_loader.cc": {
+    "mtime": 1797252899.7662787,
+    "ast_hash": "659a8f6571c65c6a16e7a4e2a0e28c15",
+    "semantic_hash": "659a8f6571c65c6a16e7a4e2a0e28c15"
+  },
+  "main/boards/robot-s3-st7735/bono_config_loader.h": {
+    "mtime": 1797252899.7732008,
+    "ast_hash": "1674fbafb1d188e7cc2d1053811964b6",
+    "semantic_hash": "1674fbafb1d188e7cc2d1053811964b6"
+  },
+  "main/boards/robot-s3-st7735/bono_config_parser.cc": {
+    "mtime": 1797252899.7677987,
+    "ast_hash": "bed165c86170cc0cfb0907417659ff2d",
+    "semantic_hash": "bed165c86170cc0cfb0907417659ff2d"
+  },
+  "main/boards/robot-s3-st7735/bono_config_parser.h": {
+    "mtime": 1797252899.7709658,
+    "ast_hash": "772b7ff3706f273c0ec628d1acf50193",
+    "semantic_hash": "772b7ff3706f273c0ec628d1acf50193"
+  },
+  "main/boards/robot-s3-st7735/config.h": {
+    "mtime": 1797252899.768374,
+    "ast_hash": "bf2fb6b7d24b7d0a1d22471184141dc8",
+    "semantic_hash": "bf2fb6b7d24b7d0a1d22471184141dc8"
+  },
+  "main/boards/robot-s3-st7735/config.json": {
+    "mtime": 1797252899.7689083,
+    "ast_hash": "547fcabc0b0b19a023a68d5276b8acdb",
+    "semantic_hash": "547fcabc0b0b19a023a68d5276b8acdb"
+  },
+  "main/boards/robot-s3-st7735/eyes_display.cc": {
+    "mtime": 1797252899.7672052,
+    "ast_hash": "3fdbf27ecebffc6f005423ba861790ad",
+    "semantic_hash": "3fdbf27ecebffc6f005423ba861790ad"
+  },
+  "main/boards/robot-s3-st7735/eyes_display.h": {
+    "mtime": 1797252899.7726347,
+    "ast_hash": "6fd70a0d819a3ff058c41a6ad20e0783",
+    "semantic_hash": "6fd70a0d819a3ff058c41a6ad20e0783"
+  },
+  "main/boards/robot-s3-st7735/robot_mic_codec.h": {
+    "mtime": 1797252899.771497,
+    "ast_hash": "59d2125164a83c787d54fd88f82b23f7",
+    "semantic_hash": "59d2125164a83c787d54fd88f82b23f7"
+  },
+  "main/boards/robot-s3-st7735/robot_s3_st7735_board.cc": {
+    "mtime": 1797252899.7720668,
+    "ast_hash": "e5d6e584ed1dd3260d256fd0885e3143",
+    "semantic_hash": "e5d6e584ed1dd3260d256fd0885e3143"
+  },
+  "main/boards/robot-s3-st7735/tests/run_host_tests.sh": {
+    "mtime": 1797252899.7698464,
+    "ast_hash": "4cfe0d95c65d8ca87c22f9cf1a7f6698",
+    "semantic_hash": "4cfe0d95c65d8ca87c22f9cf1a7f6698"
+  },
+  "main/boards/robot-s3-st7735/tests/test_bono_config_parser.cc": {
+    "mtime": 1797252899.770444,
+    "ast_hash": "223ac8fc4b951bdca2523823646154b6",
+    "semantic_hash": "223ac8fc4b951bdca2523823646154b6"
+  },
+  "main/conversation_end_phrase.cc": {
+    "mtime": 1797252899.8015463,
+    "ast_hash": "307cb4eedd73c24a3bb7fc5388810a20",
+    "semantic_hash": "307cb4eedd73c24a3bb7fc5388810a20"
+  },
+  "main/conversation_end_phrase.h": {
+    "mtime": 1797252899.813158,
+    "ast_hash": "d277e5453f101760d2048c163e75dd97",
+    "semantic_hash": "d277e5453f101760d2048c163e75dd97"
+  },
+  "main/tests/test_conversation_end_phrase.cc": {
+    "mtime": 1797252899.8262527,
+    "ast_hash": "1d7502acd2de4cf7473635f4f973112f",
+    "semantic_hash": "1d7502acd2de4cf7473635f4f973112f"
+  },
+  "tools/bono-config/bono_image.py": {
+    "mtime": 1797252899.783986,
+    "ast_hash": "ecb5d969bc0964ab8c1307f6fc1be1f3",
+    "semantic_hash": "ecb5d969bc0964ab8c1307f6fc1be1f3"
+  },
+  "tools/bono-config/preview_engine.js": {
+    "mtime": 1797252899.785244,
+    "ast_hash": "8413f55c16ac98748767fc206ede38bd",
+    "semantic_hash": "8413f55c16ac98748767fc206ede38bd"
+  },
+  "tools/bono-config/preview_render.js": {
+    "mtime": 1797252899.790451,
+    "ast_hash": "ab46d2952ef6592f5e4bfcf7d5c1febd",
+    "semantic_hash": "ab46d2952ef6592f5e4bfcf7d5c1febd"
+  },
+  "tools/bono-config/server.py": {
+    "mtime": 1797252899.7845592,
+    "ast_hash": "9b8e7e42b2b03a775c1a183b209e7f95",
+    "semantic_hash": "9b8e7e42b2b03a775c1a183b209e7f95"
+  },
+  "tools/bono-config/tests/test_bono_image.py": {
+    "mtime": 1797252899.7886746,
+    "ast_hash": "1465042970df13239c9b24ddce2fd39c",
+    "semantic_hash": "1465042970df13239c9b24ddce2fd39c"
+  },
+  "tools/bono-config/tests/test_preview_engine.mjs": {
+    "mtime": 1797252899.7881103,
+    "ast_hash": "8e20f4093dffa0801f4d648f7a9b6c63",
+    "semantic_hash": "8e20f4093dffa0801f4d648f7a9b6c63"
+  },
+  "tools/bono-config/tests/test_server.py": {
+    "mtime": 1797252899.7874737,
+    "ast_hash": "83ccb727fed3d3a91e39946b1339dd86",
+    "semantic_hash": "83ccb727fed3d3a91e39946b1339dd86"
+  },
+  "tools/bono-config/tests/vectors.json": {
+    "mtime": 1797252899.7868707,
+    "ast_hash": "014348a45f4242334e322a5413b53a8d",
+    "semantic_hash": "014348a45f4242334e322a5413b53a8d"
+  },
+  "docs/superpowers/plans/2026-12-06-bono-settings-verification.md": {
+    "mtime": 1797252899.8387284,
+    "ast_hash": "6de45d9aebb9b096213f40ea28b54bf6",
+    "semantic_hash": "6de45d9aebb9b096213f40ea28b54bf6"
+  },
+  "docs/superpowers/plans/2026-12-06-bono-settings.md": {
+    "mtime": 1797252899.837519,
+    "ast_hash": "9cc01ced5fafcd3a8ec092cfe0d84761",
+    "semantic_hash": "9cc01ced5fafcd3a8ec092cfe0d84761"
+  },
+  "docs/superpowers/specs/2026-12-06-bono-settings-design.md": {
+    "mtime": 1797252899.8407972,
+    "ast_hash": "6755378f5c1106471c8f045cda51986b",
+    "semantic_hash": "6755378f5c1106471c8f045cda51986b"
+  },
+  "docs/superpowers/specs/2026-12-09-bono-preview-design.md": {
+    "mtime": 1797252899.840032,
+    "ast_hash": "6636866a82013c7cf5b055b696e3e80f",
+    "semantic_hash": "6636866a82013c7cf5b055b696e3e80f"
+  },
+  "main/boards/robot-s3-st7735/AGENTS.md": {
+    "mtime": 1797252899.7737553,
+    "ast_hash": "dcf269ebc1e6e46c540887f57fd0ae8c",
+    "semantic_hash": "dcf269ebc1e6e46c540887f57fd0ae8c"
+  },
+  "tools/bono-config/README.md": {
+    "mtime": 1797252899.7893226,
+    "ast_hash": "912aeb5ffc4745fe29d9e85c3cbe2b80",
+    "semantic_hash": "912aeb5ffc4745fe29d9e85c3cbe2b80"
+  },
+  "tools/bono-config/index.html": {
+    "mtime": 1797252899.7858791,
+    "ast_hash": "cca5c4c4ae6d859c0eadc6eeb3d7387e",
+    "semantic_hash": "cca5c4c4ae6d859c0eadc6eeb3d7387e"
+  }
+}
