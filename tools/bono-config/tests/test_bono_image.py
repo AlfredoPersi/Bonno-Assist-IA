@@ -12,7 +12,7 @@ import bono_image
 VECTORS_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vectors.json")
 
 ACTIVITY_KEYS = ["look_around", "follow_ball", "snooze", "cross_eyes", "wander",
-                 "resize_eyes", "read_book", "pet", "cook"]
+                 "resize_eyes", "read_book", "pet", "cook", "clock"]
 
 
 class BonoImageTest(unittest.TestCase):

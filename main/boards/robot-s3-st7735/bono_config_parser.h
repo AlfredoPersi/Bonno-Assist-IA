@@ -21,7 +21,7 @@ struct BonoConfig {
     uint32_t assistant_text_color_rgb;
 };
 
-constexpr int kBonoActivityCount = 9;
+constexpr int kBonoActivityCount = 10;
 
 enum class BonoImageStatus { kOk, kBlank, kBadMagic, kBadVersion, kBadLength, kBadCrc };
 

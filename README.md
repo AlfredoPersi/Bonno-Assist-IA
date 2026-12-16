@@ -32,7 +32,7 @@ La configuración guardada no se pierde al flashear. Para aplicar cambios desde 
 ## Tests
 
 ```bash
-cd tools/bono-config && node --test tests/ && python3 -m unittest discover tests
+cd tools/bono-config && node --test tests/test_preview_engine.mjs && python3 -m unittest discover -s tests
 ```
 
 ## Pendiente / ideas
@@ -41,6 +41,24 @@ cd tools/bono-config && node --test tests/ && python3 -m unittest discover tests
 - Corregir deformación de ojos en algunas emociones.
 - Siguiente versión: pantalla ST7789 2.0" 240x320, amplificador MAX98357A de 3 W y parlante de 4 Ω (hay que reescalar las coordenadas de ojos y props).
 - Altavoz/voz, IR y más animaciones.
+
+## Funcionalidades implementadas (herramientas MCP)
+
+Código en `main/boards/robot-s3-st7735/` (`bono_features.cc` registra las herramientas; `eyes_display.cc` dibuja el reloj y la pantalla de clima, espejados en `tools/bono-config/preview_engine.js` con botones Reloj y Clima en la app; la lógica pura está en `bono_clock`, `bono_reminders`, `bono_habits`, `bono_weather` y `bono_wiz_light`, con tests de host en `tests/test_bono_features.cc`).
+
+- **Hora:** `self.clock.get_time`. Además de responder, los ojos se deshacen en partículas que arman un reloj digital HH:MM y luego se vuelven a armar los ojos. También aparece sola como actividad de inactividad ("Mostrar la hora" en la app de configuración, se puede desactivar) cuando la hora ya está sincronizada.
+- **Temporizadores y recordatorios:** `self.timer.start`, `self.reminder.add` (en N minutos o a una hora HH:MM), `self.reminder.list`, `self.reminder.cancel`. Persisten en NVS y al vencer muestran una alerta en pantalla (con sonido cuando haya parlante).
+- **Clima:** `self.weather.get` y `self.weather.set_default_city` (Open-Meteo, sin clave; ciudad por defecto La Plata, Buenos Aires). Muestra una pantalla con ícono animado (sol, nublado, niebla, lluvia, tormenta, nieve), temperatura actual, máxima, mínima y humedad, con los ojos pequeños moviéndose arriba y abajo.
+- **Hábitos:** `self.habit.create`, `check_in`, `status`, `delete`, con meta diaria y racha. Persisten en NVS.
+- **Luces WiZ:** `self.light.set` (encender/apagar y brillo por broadcast UDP, sin confirmación).
+
+Ideas todavía sin implementar:
+
+- **Información:** noticias, cotización del dólar, tránsito, resultados deportivos, dato curioso o frase del día.
+- **Rutina:** agenda (Google Calendar), lista de compras y notas por voz, recordatorio de medicación con confirmación.
+- **Compañero:** estado de ánimo según la hora, saludo contextual, check-in emocional, juegos por voz (adivinanzas, trivia, piedra-papel-tijera), modo foco/estudio, modo noche.
+- **Casa:** TV Android (volumen, apagar, apps), aire acondicionado (según marca o con emisor IR), escenas ("buenas noches"), temperatura y humedad con un DHT22.
+- **Hardware simple:** sensor de presencia (despierta a Bonno al acercarse), sensor de luz (brillo automático), botón o touch para confirmar hábitos, reloj mínimo en reposo.
 
 ---
 

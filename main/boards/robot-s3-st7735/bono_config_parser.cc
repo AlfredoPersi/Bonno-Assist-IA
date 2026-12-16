@@ -13,7 +13,7 @@ constexpr size_t kMaxJsonBytes = 4080;
 constexpr uint16_t kFormatVersion = 1;
 constexpr const char* kActivityKeys[kBonoActivityCount] = {
     "look_around", "follow_ball", "snooze", "cross_eyes", "wander",
-    "resize_eyes", "read_book", "pet", "cook"};
+    "resize_eyes", "read_book", "pet", "cook", "clock"};
 
 uint16_t ReadU16(const uint8_t* p) { return static_cast<uint16_t>(p[0] | (p[1] << 8)); }
 

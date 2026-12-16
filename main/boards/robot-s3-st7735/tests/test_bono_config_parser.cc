@@ -27,14 +27,14 @@ struct GoldenVector {
 
 const GoldenVector kVectors[] = {
     {"defaults",
-     "424f4e4f0100d101315f5cfc000000007b2261637469766974696573223a7b22636f6f6b223a747275652c2263726f73735f65796573223a747275652c22666f",
-     R"({"activities":{"cook":true,"cross_eyes":true,"follow_ball":true,"look_around":true,"pet":true,"read_book":true,"resize_eyes":true,"snooze":true,"wander":true},"assistant_text_color":"#FFFFFF","blink_max_s":5.5,"blink_min_s":2.5,"eye_color":"#7DF9FF","eye_gap_px":18,"eye_height_percent":100,"eye_width_percent":100,"idle_delay_max_s":40,"idle_delay_min_s":20,"idle_duration_percent":100,"idle_enabled":true,"listening_scale_percent":135,"speaking_scale_percent":62})"},
+     "424f4e4f0100de01a36485d8000000007b2261637469766974696573223a7b22636c6f636b223a747275652c22636f6f6b223a747275652c2263726f73735f65",
+     R"({"activities":{"clock":true,"cook":true,"cross_eyes":true,"follow_ball":true,"look_around":true,"pet":true,"read_book":true,"resize_eyes":true,"snooze":true,"wander":true},"assistant_text_color":"#FFFFFF","blink_max_s":5.5,"blink_min_s":2.5,"eye_color":"#7DF9FF","eye_gap_px":18,"eye_height_percent":100,"eye_width_percent":100,"idle_delay_max_s":40,"idle_delay_min_s":20,"idle_duration_percent":100,"idle_enabled":true,"listening_scale_percent":135,"speaking_scale_percent":62})"},
     {"custom_profile",
-     "424f4e4f0100d401df63fb26000000007b2261637469766974696573223a7b22636f6f6b223a66616c73652c2263726f73735f65796573223a747275652c2266",
-     R"({"activities":{"cook":false,"cross_eyes":true,"follow_ball":true,"look_around":true,"pet":false,"read_book":true,"resize_eyes":true,"snooze":false,"wander":true},"assistant_text_color":"#00FF00","blink_max_s":8.5,"blink_min_s":1.5,"eye_color":"#FF8800","eye_gap_px":24,"eye_height_percent":80,"eye_width_percent":120,"idle_delay_max_s":90,"idle_delay_min_s":30,"idle_duration_percent":200,"idle_enabled":false,"listening_scale_percent":150,"speaking_scale_percent":50})"},
+     "424f4e4f0100e1012d8ad11b000000007b2261637469766974696573223a7b22636c6f636b223a747275652c22636f6f6b223a66616c73652c2263726f73735f",
+     R"({"activities":{"clock":true,"cook":false,"cross_eyes":true,"follow_ball":true,"look_around":true,"pet":false,"read_book":true,"resize_eyes":true,"snooze":false,"wander":true},"assistant_text_color":"#00FF00","blink_max_s":8.5,"blink_min_s":1.5,"eye_color":"#FF8800","eye_gap_px":24,"eye_height_percent":80,"eye_width_percent":120,"idle_delay_max_s":90,"idle_delay_min_s":30,"idle_duration_percent":200,"idle_enabled":false,"listening_scale_percent":150,"speaking_scale_percent":50})"},
     {"out_of_range_profile",
-     "424f4e4f0100d2018e5923f0000000007b2261637469766974696573223a7b22636f6f6b223a747275652c2263726f73735f65796573223a747275652c22666f",
-     R"({"activities":{"cook":true,"cross_eyes":true,"follow_ball":true,"look_around":false,"pet":true,"read_book":true,"resize_eyes":true,"snooze":true,"wander":true},"assistant_text_color":"#FFFFFF","blink_max_s":9.0,"blink_min_s":3.0,"eye_color":"#7DF9FF","eye_gap_px":6,"eye_height_percent":50,"eye_width_percent":150,"idle_delay_max_s":600,"idle_delay_min_s":10,"idle_duration_percent":400,"idle_enabled":true,"listening_scale_percent":100,"speaking_scale_percent":100})"},
+     "424f4e4f0100df01dd7206ee000000007b2261637469766974696573223a7b22636c6f636b223a747275652c22636f6f6b223a747275652c2263726f73735f65",
+     R"({"activities":{"clock":true,"cook":true,"cross_eyes":true,"follow_ball":true,"look_around":false,"pet":true,"read_book":true,"resize_eyes":true,"snooze":true,"wander":true},"assistant_text_color":"#FFFFFF","blink_max_s":9.0,"blink_min_s":3.0,"eye_color":"#7DF9FF","eye_gap_px":6,"eye_height_percent":50,"eye_width_percent":150,"idle_delay_max_s":600,"idle_delay_min_s":10,"idle_duration_percent":400,"idle_enabled":true,"listening_scale_percent":100,"speaking_scale_percent":100})"},
 };
 
 std::vector<uint8_t> HexToBytes(const std::string& hex) {
@@ -83,7 +83,7 @@ void defaults_match_spec() {
     CHECK(c.idle_enabled);
     CHECK(c.idle_delay_min_ms == 20000 && c.idle_delay_max_ms == 40000);
     CHECK(c.idle_duration_percent == 100);
-    CHECK(c.activities_mask == 0x1FF);
+    CHECK(c.activities_mask == 0x3FF);
     CHECK(c.listening_scale_percent == 135 && c.speaking_scale_percent == 62);
     CHECK(c.assistant_text_color_rgb == 0xFFFFFF);
 }
@@ -148,7 +148,7 @@ void parse_valid_json_maps_every_field() {
     CHECK(!c.idle_enabled);
     CHECK(c.idle_delay_min_ms == 30000 && c.idle_delay_max_ms == 90000);
     CHECK(c.idle_duration_percent == 200);
-    CHECK(c.activities_mask == (0x1FF & ~(1 << 2) & ~(1 << 7) & ~(1 << 8)));
+    CHECK(c.activities_mask == (0x3FF & ~(1 << 2) & ~(1 << 7) & ~(1 << 8)));
     CHECK(c.listening_scale_percent == 150 && c.speaking_scale_percent == 50);
     CHECK(c.assistant_text_color_rgb == 0x00FF00);
 }
@@ -160,7 +160,7 @@ void parse_clamps_and_swaps() {
     CHECK(c.idle_delay_min_ms == 10000 && c.idle_delay_max_ms == 600000);
     CHECK(c.idle_duration_percent == 400);
     CHECK(c.listening_scale_percent == 100 && c.speaking_scale_percent == 100);
-    CHECK(c.activities_mask == (0x1FF & ~1));
+    CHECK(c.activities_mask == (0x3FF & ~1));
 
     BonoConfig raw = Parse(
         R"({"blink_min_s":9,"blink_max_s":3,"idle_delay_min_s":900,"idle_delay_max_s":10,)"
@@ -197,7 +197,7 @@ void parse_broken_json_returns_defaults() {
 void all_activities_false_gives_zero_mask() {
     BonoConfig c = Parse(
         R"({"activities":{"look_around":false,"follow_ball":false,"snooze":false,"cross_eyes":false,)"
-        R"("wander":false,"resize_eyes":false,"read_book":false,"pet":false,"cook":false}})");
+        R"("wander":false,"resize_eyes":false,"read_book":false,"pet":false,"cook":false,"clock":false}})");
     CHECK(c.activities_mask == 0);
 }
 

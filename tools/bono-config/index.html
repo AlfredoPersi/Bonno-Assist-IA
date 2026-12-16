@@ -112,6 +112,18 @@ button:disabled{opacity:.55;cursor:wait}
 <button type="button" id="stopBtn">Detener</button>
 </div>
 <div class="row">
+<select id="weatherKindSelect" aria-label="Tipo de clima de ejemplo">
+<option value="sunny">Soleado</option>
+<option value="partly_cloudy">Parcialmente nublado</option>
+<option value="cloudy">Nublado</option>
+<option value="fog">Niebla</option>
+<option value="rain">Lluvia</option>
+<option value="storm">Tormenta</option>
+<option value="snow">Nieve</option>
+</select>
+<button type="button" id="weatherBtn">Clima</button>
+</div>
+<div class="row">
 <input type="text" id="sampleText" value="Hola, soy Bonno. ¿En qué te ayudo?" maxlength="120" aria-label="Texto de ejemplo">
 </div>
 </section>
@@ -127,7 +139,7 @@ const SLIDERS = {
   idleSliders: [["idle_delay_min_s","Espera minima antes de actividad","s"],["idle_delay_max_s","Espera maxima antes de actividad","s"],["idle_duration_percent","Duracion de actividades","%"]],
   assistantSliders: [["listening_scale_percent","Tamano al escuchar","%"],["speaking_scale_percent","Tamano al hablar","%"]]
 };
-const ACTIVITIES = [["look_around","Mirar alrededor"],["follow_ball","Seguir una pelotita"],["snooze","Dormirse"],["cross_eyes","Bizquear"],["wander","Ojos que vagan"],["resize_eyes","Ojos que cambian de tamano"],["read_book","Leer un libro"],["pet","Jugar con una mascota"],["cook","Cocinar"]];
+const ACTIVITIES = [["look_around","Mirar alrededor"],["follow_ball","Seguir una pelotita"],["snooze","Dormirse"],["cross_eyes","Bizquear"],["wander","Ojos que vagan"],["resize_eyes","Ojos que cambian de tamano"],["read_book","Leer un libro"],["pet","Jugar con una mascota"],["cook","Cocinar"],["clock","Mostrar la hora"]];
 const $ = id => document.getElementById(id);
 let ranges = {};
 let defaults = {};
@@ -271,6 +283,7 @@ function syncEngineConfig() {
 
 function resetPreviewState() {
   engine.stopActivity();
+  engine.stopInfo();
   engine.setAttention("idle");
   engine.setEmotion("neutral");
   $("emotionSelect").value = "neutral";
@@ -285,7 +298,7 @@ function playActivity(key) {
 function updatePreviewStatus() {
   const key = engine.activity();
   const entry = ACTIVITIES.find(([activityKey]) => activityKey === key);
-  $("previewStatus").textContent = entry ? "Reproduciendo: " + entry[1] : "Quieto";
+  $("previewStatus").textContent = entry ? "Reproduciendo: " + entry[1] : engine.infoMode() ? "Mostrando: " + (engine.infoMode() === "clock" ? "reloj" : "clima") : "Quieto";
 }
 
 function startPreview() {
@@ -293,6 +306,10 @@ function startPreview() {
   engine = window.BonnoPreview.createEngine(readForm(), Math.random);
   fillSelect($("emotionSelect"), EMOTIONS, "");
   $("emotionSelect").onchange = () => engine.setEmotion($("emotionSelect").value);
+  $("weatherBtn").onclick = () => {
+    resetPreviewState();
+    engine.showWeather({ place: "La Plata", temperatureC: 24, maxC: 27, minC: 18, humidityPercent: 60, kind: $("weatherKindSelect").value });
+  };
   $("listeningBtn").onclick = () => engine.setAttention("listening");
   $("speakingBtn").onclick = () => {
     engine.setAttention("speaking");

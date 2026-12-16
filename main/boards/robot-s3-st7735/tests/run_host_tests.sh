@@ -18,3 +18,9 @@ c++ -std=c++17 -Wall -Wextra -I"$CJSON_DIR" -I"$HERE/.." \
     "$HERE/../bono_config_parser.cc" "$HERE/test_bono_config_parser.cc" "$BUILD/cJSON.o" \
     -lm -o "$BUILD/test_bono_config_parser"
 "$BUILD/test_bono_config_parser"
+
+c++ -std=c++17 -Wall -Wextra -I"$CJSON_DIR" -I"$HERE/.." \
+    "$HERE/../bono_clock.cc" "$HERE/../bono_reminders.cc" "$HERE/../bono_habits.cc" \
+    "$HERE/../bono_weather.cc" "$HERE/../bono_wiz_light.cc" "$HERE/test_bono_features.cc" "$BUILD/cJSON.o" \
+    -lm -o "$BUILD/test_bono_features"
+"$BUILD/test_bono_features"

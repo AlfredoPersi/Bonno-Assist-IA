@@ -1,10 +1,11 @@
 [
   {
-    "image_hex_prefix": "424f4e4f0100d101315f5cfc000000007b2261637469766974696573223a7b22636f6f6b223a747275652c2263726f73735f65796573223a747275652c22666f",
+    "image_hex_prefix": "424f4e4f0100de01a36485d8000000007b2261637469766974696573223a7b22636c6f636b223a747275652c22636f6f6b223a747275652c2263726f73735f65",
     "input": {},
     "name": "defaults",
     "normalized": {
       "activities": {
+        "clock": true,
         "cook": true,
         "cross_eyes": true,
         "follow_ball": true,
@@ -31,7 +32,7 @@
     }
   },
   {
-    "image_hex_prefix": "424f4e4f0100d401df63fb26000000007b2261637469766974696573223a7b22636f6f6b223a66616c73652c2263726f73735f65796573223a747275652c2266",
+    "image_hex_prefix": "424f4e4f0100e1012d8ad11b000000007b2261637469766974696573223a7b22636c6f636b223a747275652c22636f6f6b223a66616c73652c2263726f73735f",
     "input": {
       "activities": {
         "cook": false,
@@ -55,6 +56,7 @@
     "name": "custom_profile",
     "normalized": {
       "activities": {
+        "clock": true,
         "cook": false,
         "cross_eyes": true,
         "follow_ball": true,
@@ -81,7 +83,7 @@
     }
   },
   {
-    "image_hex_prefix": "424f4e4f0100d2018e5923f0000000007b2261637469766974696573223a7b22636f6f6b223a747275652c2263726f73735f65796573223a747275652c22666f",
+    "image_hex_prefix": "424f4e4f0100df01dd7206ee000000007b2261637469766974696573223a7b22636c6f636b223a747275652c22636f6f6b223a747275652c2263726f73735f65",
     "input": {
       "activities": {
         "look_around": false,
@@ -104,6 +106,7 @@
     "name": "out_of_range_profile",
     "normalized": {
       "activities": {
+        "clock": true,
         "cook": true,
         "cross_eyes": true,
         "follow_ball": true,

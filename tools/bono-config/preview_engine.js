@@ -27,11 +27,19 @@
   const kBlinkStepPercent = 34;
   const kLaughSteps = 12;
   const kLaughOffsets = [0, -1, -2, -2, -1, 0, 1, 2, 2, 1, 0, 0];
-  const kBallSize = 7;
-  const kBallAreaTop = 76;
+  const kBallSize = 10;
   const kBallAreaMargin = 4;
-  const kBallSpeedX = 3;
-  const kBallSpeedY = 2;
+  const kBallDodgeShrinkPercent = 55;
+  const kBallDodgeClearance = 4;
+  const kDodgeEdgeMargin = 2;
+  const kBallLaughPeriodTicks = 120;
+  const kBallLaughTicks = 30;
+  const kWanderTiltPercent = 150;
+  const kBallSpeedX = 6;
+  const kBallSpeedY = 4;
+  const kBallDodgeLookaheadTicks = 3;
+  const kBallDodgeReleaseMargin = 6;
+  const kNoDodge = -1;
   const kFollowBallTicks = 360;
   const kLookHoldTicks = 28;
   const kSnoozeCloseTicks = 50;
@@ -72,8 +80,57 @@
   const kAttentionScaleStep = 7;
   const kAttentionOffsetStep = 3;
 
+  const kInfoParticleMax = 56;
+  const kParticleEasePercent = 18;
+  const kClockCellPitch = 7;
+  const kClockCellSize = 6;
+  const kClockDigitWidth = 3 * kClockCellPitch;
+  const kClockDigitGap = 4;
+  const kClockStartX = 10;
+  const kClockTopY = 46;
+  const kClockFormStartTick = 4;
+  const kClockStaggerTicks = 12;
+  const kClockHoldEndTick = 150;
+  const kClockEyesBackTick = 166;
+  const kClockParticlesFadeTick = 176;
+  const kClockEndTick = 196;
+  const kInfoEyeShrinkPercent = 30;
+  const kWeatherEyeScalePercent = 45;
+  const kWeatherEyeOffsetY = -24;
+  const kWeatherGazeHoldTicks = 14;
+  const kWeatherFadeOutTick = 236;
+  const kWeatherEyesBackTick = 240;
+  const kWeatherEndTick = 262;
+  const kTempCellPitch = 5;
+  const kTempCellSize = 4;
+  const kTempStartX = 66;
+  const kTempTopY = 40;
+  const kTempDigitGap = 4;
+  const kWeatherIconX = 6;
+  const kWeatherIconY = 36;
+  const kRayAngleStepDeg = 2;
+  const kCloudBobPeriodTicks = 20;
+  const kDropPeriodTicks = 24;
+  const kFlakePeriodTicks = 36;
+  const kPrecipitationTop = 40;
+  const kPrecipitationTravel = 20;
+  const kBoltPeriodTicks = 24;
+  const kBoltOnTicks = 8;
+  const kWeatherGazePath = [-4, 0, 5, 0];
+  const kDigitFont = [0x7B6F, 0x2C97, 0x73E7, 0x73CF, 0x5BC9, 0x79CF, 0x79EF, 0x7249, 0x7BEF, 0x7BCF];
+  const kGroupSun = 1;
+  const kGroupSmallSun = 2;
+  const kGroupCloud = 4;
+  const kGroupDarkCloud = 8;
+  const kGroupDrops = 16;
+  const kGroupFlakes = 32;
+  const kGroupBolt = 64;
+  const kGroupFog = 128;
+  const kWeatherKinds = ['sunny', 'partly_cloudy', 'cloudy', 'fog', 'rain', 'storm', 'snow'];
+
   const kLookAroundPath = [
-    { x: -9, y: 0 }, { x: 9, y: 0 }, { x: 0, y: -5 }, { x: -9, y: 4 }, { x: 9, y: 4 }, { x: 0, y: 0 },
+    { x: -9, y: 0 }, { x: 9, y: 0 }, { x: 0, y: -5 },
+    { x: -9, y: 4 }, { x: 9, y: 4 }, { x: 0, y: 0 },
   ];
   const kLookAroundSteps = kLookAroundPath.length;
 
@@ -100,6 +157,18 @@
   const kFoodRawColor = '#F4C27A';
   const kFoodCookedColor = '#D08A3C';
   const kSteamColor = '#B0B0B0';
+  const kSunYellow = '#FFD23F';
+  const kRayColor = '#FFB347';
+  const kCloudLight = '#E6EBF0';
+  const kCloudDark = '#9AA5B1';
+  const kDropBlue = '#4FA3FF';
+  const kFlakeWhite = '#FFFFFF';
+  const kBoltYellow = '#FFE14D';
+  const kFogLine = '#B8C4D0';
+  const kTempColor = '#FFFFFF';
+  const kMaxColor = '#FF8A4C';
+  const kMinColor = '#6EC1FF';
+  const kHumidityColor = '#4FD8FF';
 
   const kShapes = [
     { emotion: 'neutral', width: 34, height: 44, radius: 12, topCover: 0, topTiltDeg: 0, bottomCover: 0, gazeX: 0, gazeY: 0 },
@@ -126,7 +195,7 @@
   ];
 
   const kActivityKeys = [
-    'look_around', 'follow_ball', 'snooze', 'cross_eyes', 'wander', 'resize_eyes', 'read_book', 'pet', 'cook',
+    'look_around', 'follow_ball', 'snooze', 'cross_eyes', 'wander', 'resize_eyes', 'read_book', 'pet', 'cook', 'clock',
   ];
 
   const kConfigDefaults = {
@@ -193,6 +262,81 @@
   const kFoodRaw = parseRgb(kFoodRawColor);
   const kFoodCooked = parseRgb(kFoodCookedColor);
 
+
+  // eyes_display.cc: AppendDigitCells
+  function appendDigitCells(digit, originX, originY, pitch, cells) {
+    for (let row = 0; row < 5; row += 1) {
+      for (let column = 0; column < 3; column += 1) {
+        if ((kDigitFont[digit] >> (14 - (row * 3 + column))) & 1) {
+          cells.push({ x: originX + column * pitch, y: originY + row * pitch });
+        }
+      }
+    }
+  }
+
+  // eyes_display.cc: BuildClockCells
+  function buildClockCells(hour, minute) {
+    const cells = [];
+    let x = kClockStartX;
+    appendDigitCells(div(hour, 10), x, kClockTopY, kClockCellPitch, cells);
+    x += kClockDigitWidth + kClockDigitGap;
+    appendDigitCells(hour % 10, x, kClockTopY, kClockCellPitch, cells);
+    x += kClockDigitWidth + kClockDigitGap;
+    cells.push({ x, y: kClockTopY + kClockCellPitch });
+    cells.push({ x, y: kClockTopY + 3 * kClockCellPitch });
+    x += kClockCellPitch + kClockDigitGap;
+    appendDigitCells(div(minute, 10), x, kClockTopY, kClockCellPitch, cells);
+    x += kClockDigitWidth + kClockDigitGap;
+    appendDigitCells(minute % 10, x, kClockTopY, kClockCellPitch, cells);
+    return cells;
+  }
+
+  // eyes_display.cc: BuildTemperatureCells
+  function buildTemperatureCells(temperature) {
+    const cells = [];
+    let x = kTempStartX;
+    const magnitude = Math.min(99, Math.abs(temperature));
+    if (temperature < 0) {
+      cells.push({ x, y: kTempTopY + 2 * kTempCellPitch });
+      cells.push({ x: x + kTempCellPitch, y: kTempTopY + 2 * kTempCellPitch });
+      x += 2 * kTempCellPitch + kTempDigitGap;
+    }
+    if (magnitude >= 10) {
+      appendDigitCells(div(magnitude, 10), x, kTempTopY, kTempCellPitch, cells);
+      x += 3 * kTempCellPitch + kTempDigitGap;
+    }
+    appendDigitCells(magnitude % 10, x, kTempTopY, kTempCellPitch, cells);
+    return { cells, endX: x + 3 * kTempCellPitch };
+  }
+
+  // eyes_display.cc: GroupsForKind
+  function groupsForKind(kind) {
+    switch (kind) {
+      case 'sunny': return kGroupSun;
+      case 'partly_cloudy': return kGroupSmallSun | kGroupCloud;
+      case 'fog': return kGroupCloud | kGroupFog;
+      case 'rain': return kGroupCloud | kGroupDarkCloud | kGroupDrops;
+      case 'storm': return kGroupCloud | kGroupDarkCloud | kGroupBolt;
+      case 'snow': return kGroupCloud | kGroupDarkCloud | kGroupFlakes;
+      default: return kGroupCloud;
+    }
+  }
+
+  // eyes_display.cc: PrecipitationOpacityPercent
+  function precipitationOpacityPercent(phase, period) {
+    return clamp(Math.min(phase * 25, (period - 1 - phase) * 25), 0, 100);
+  }
+
+  // eyes_display.cc: AsciiOnly
+  function asciiOnly(text, maxLength) {
+    let clean = '';
+    for (const c of String(text)) {
+      const code = c.charCodeAt(0);
+      if (code >= 0x20 && code < 0x7f && clean.length < maxLength) clean += c;
+    }
+    return clean;
+  }
+
   // eyes_display.cc: Lerp
   function lerp(from, to, percent) {
     return from + div((to - from) * percent, 100);
@@ -220,7 +364,12 @@
     };
   }
 
-  function createEngine(initialConfig, rng = Math.random) {
+  function defaultClockNow() {
+    const now = new Date();
+    return { hour: now.getHours(), minute: now.getMinutes() };
+  }
+
+  function createEngine(initialConfig, rng = Math.random, clockNow = defaultClockNow) {
     let config = parseConfig(initialConfig);
     const rand = (bound) => Math.floor(rng() * bound);
 
@@ -237,6 +386,9 @@
     let activityGazeX = 0;
     let activityGazeY = 0;
     let crossEyeOffset = 0;
+    let activityTiltDeg = 0;
+    let dodgeDirection = kNoDodge;
+    let activityLaughing = false;
     let eyeOpennessPercent = 100;
     let eyeWidthPercent = 100;
     let bottomCoverBoost = 0;
@@ -253,6 +405,33 @@
       steam: [0, 1].map((i) => ({ x: 54 + i * 14, y: eased(90), fade: newFade(0, true) })),
       food: { y: eased(kCookRestY), h: eased(6), cookedPercent: eased(0) },
     };
+
+    let infoMode = null;
+    let infoTick = 0;
+    let infoSawSpeaking = false;
+    let infoEyeScalePercent = 100;
+    let infoOffsetY = 0;
+    let infoGazeY = 0;
+    let subtitleHiddenByInfo = false;
+    let particleCount = 0;
+    let particleSize = 0;
+    let particleColor = kTempColor;
+    const particles = Array.from({ length: kInfoParticleMax }, () => ({
+      cellX: 0, cellY: 0, scatterX: 0, scatterY: 0, x: eased(0), y: eased(0),
+    }));
+    const infoFade = newFade(0, true);
+    const eyeFade = [newFade(100, false), newFade(100, false)];
+    const weatherFade = newFade(0, true);
+    const boltFade = [newFade(0, true), newFade(0, true)];
+    let weather = null;
+    let degreeX = 0;
+    let rayAngle = eased(0);
+    let cloudBob = eased(0);
+    const dropY = [0, 1, 2].map(() => eased(kWeatherIconY + kPrecipitationTop));
+    const flakeY = [0, 1, 2].map(() => eased(kWeatherIconY + kPrecipitationTop));
+    const fogDx = [0, 1, 2].map(() => eased(0));
+    const dropOpacity = [0, 0, 0];
+    const flakeOpacity = [0, 0, 0];
 
     let subtitleText = '';
     let subtitleRole = 'assistant';
@@ -277,16 +456,16 @@
     function computeTargetGeometry() {
       const maxEyeWidth = div(kHorRes, 2) - div(config.eyeGapPx, 2) - 1;
       const width = clamp(
-        div(div(shape.width * eyeWidthPercent * attentionScalePercent, 10000) * config.eyeWidthPercent, 100),
+        div(div(div(shape.width * eyeWidthPercent * attentionScalePercent, 10000) * infoEyeScalePercent, 100) * config.eyeWidthPercent, 100),
         kClosedEyeHeight,
         maxEyeWidth
       );
       const openHeight = Math.max(
         kClosedEyeHeight,
-        div(div(shape.height * eyeOpennessPercent * attentionScalePercent, 10000) * config.eyeHeightPercent, 100)
+        div(div(div(shape.height * eyeOpennessPercent * attentionScalePercent, 10000) * infoEyeScalePercent, 100) * config.eyeHeightPercent, 100)
       );
       const gazeX = shape.gazeX + idleGazeX + activityGazeX;
-      const gazeY = shape.gazeY + activityGazeY;
+      const gazeY = shape.gazeY + activityGazeY + infoGazeY;
       const centerX = [0, 1].map((side) => {
         const direction = side === 0 ? -1 : 1;
         return direction * (div(config.eyeGapPx, 2) + div(width, 2)) + gazeX - direction * crossEyeOffset;
@@ -296,10 +475,11 @@
         openHeight,
         radius: shape.radius,
         centerX,
-        centerY: kEyeCenterY + gazeY + attentionOffsetY,
+        centerY: kEyeCenterY + gazeY + attentionOffsetY + infoOffsetY,
         topCover: shape.topCover,
         topTiltDeg: shape.topTiltDeg,
         bottomCover: shape.bottomCover + bottomCoverBoost,
+        rotationDeg: activityTiltDeg,
       };
     }
 
@@ -330,6 +510,7 @@
       g.topCover = easeToward(g.topCover, t.topCover);
       g.topTiltDeg = easeToward(g.topTiltDeg, t.topTiltDeg);
       g.bottomCover = easeToward(g.bottomCover, t.bottomCover);
+      g.rotationDeg = easeToward(g.rotationDeg, t.rotationDeg);
 
       blinkOpennessPercent += clamp(blinkTargetPercent - blinkOpennessPercent, -kBlinkStepPercent, kBlinkStepPercent);
 
@@ -357,6 +538,7 @@
       easeProp(cook.food.h);
       easeProp(cook.food.cookedPercent);
       cook.steam.forEach((puff) => easeProp(puff.y));
+      stepInfoProps();
     }
 
     // eyes_display.cc: EyesDisplay::StepFades
@@ -368,6 +550,10 @@
       stepFade(pet.fade);
       stepFade(cook.fade);
       cook.steam.forEach((puff) => stepFade(puff.fade));
+      stepFade(infoFade);
+      stepFade(weatherFade);
+      eyeFade.forEach(stepFade);
+      boltFade.forEach(stepFade);
       stepFade(subtitleFade);
       if (subtitleClearPending && subtitleFade.shown === 0) {
         subtitleClearPending = false;
@@ -377,7 +563,7 @@
 
     // eyes_display.cc: EyesDisplay::UpdateSubtitleFade
     function updateSubtitleFade() {
-      setFadeTarget(subtitleFade, !subtitleHiddenByActivity && !subtitleHiddenByListening);
+      setFadeTarget(subtitleFade, !subtitleHiddenByActivity && !subtitleHiddenByListening && !subtitleHiddenByInfo);
     }
 
     function foodColor() {
@@ -402,6 +588,9 @@
           h: eyeHeight,
           radius: Math.min(g.radius, div(eyeHeight, 2), div(g.width, 2)),
           color: config.eyeColor,
+          rotationDeg: g.rotationDeg,
+          visible: !eyeFade[side].hidden,
+          opacity: eyeFade[side].shown,
           topLid: {
             x: div(-g.width, 2),
             y: g.topCover - g.openHeight,
@@ -473,9 +662,16 @@
       activityGazeX = 0;
       activityGazeY = 0;
       crossEyeOffset = 0;
+      activityTiltDeg = 0;
+      dodgeDirection = kNoDodge;
       eyeOpennessPercent = 100;
       eyeWidthPercent = 100;
       bottomCoverBoost = 0;
+      if (activityLaughing) {
+        activityLaughing = false;
+        laughing = false;
+        shape = shapeForEmotion('neutral');
+      }
       hideAllProps();
       if (subtitleHiddenByActivity) {
         subtitleHiddenByActivity = false;
@@ -495,6 +691,11 @@
         return false;
       }
       stopIdleActivity();
+      if (key === 'clock') {
+        const time = clockNow();
+        showClock(time.hour, time.minute);
+        return true;
+      }
       activityKey = key;
       activityTick = 0;
       durationAccumulator = 0;
@@ -502,12 +703,15 @@
 
       switch (key) {
         case 'follow_ball':
-          ball.x = kBallAreaMargin + rand(90);
-          ball.y = kBallAreaTop + rand(30);
+          ball.x = kBallAreaMargin + rand(kHorRes - 2 * kBallAreaMargin - kBallSize);
+          ball.y = kBallAreaMargin + rand(kVerRes - 2 * kBallAreaMargin - kBallSize);
           ball.dx = rand(2) === 0 ? kBallSpeedX : -kBallSpeedX;
           ball.dy = rand(2) === 0 ? kBallSpeedY : -kBallSpeedY;
           ball.viewX = eased(ball.x);
           ball.viewY = eased(ball.y);
+          eyeWidthPercent = kBallDodgeShrinkPercent;
+          eyeOpennessPercent = kBallDodgeShrinkPercent;
+          dodgeDirection = kNoDodge;
           hideSubtitleForActivity();
           setFadeTarget(ball.fade, true);
           break;
@@ -566,8 +770,8 @@
         ball.x = maxX;
         ball.dx = -Math.abs(ball.dx);
       }
-      if (ball.y <= kBallAreaTop) {
-        ball.y = kBallAreaTop;
+      if (ball.y <= kBallAreaMargin) {
+        ball.y = kBallAreaMargin;
         ball.dy = Math.abs(ball.dy);
       } else if (ball.y >= maxY) {
         ball.y = maxY;
@@ -576,9 +780,66 @@
       ball.viewX.target = ball.x;
       ball.viewY.target = ball.y;
 
-      const ballOffsetFromCenter = ball.x + div(kBallSize, 2) - div(kHorRes, 2);
-      activityGazeX = clamp(div(ballOffsetFromCenter, 6), -kGazeMaxX, kGazeMaxX);
-      activityGazeY = clamp(div(ball.y - kBallAreaTop, 8), 0, kGazeMaxDown);
+      const size = computeTargetGeometry();
+      const halfPairWidth = div(config.eyeGapPx, 2) + size.width;
+      const halfHeight = div(size.openHeight, 2);
+      const homeX = div(kHorRes, 2);
+      const homeY = div(kVerRes, 2) + kEyeCenterY;
+      const limitX = Math.max(0, div(kHorRes, 2) - kDodgeEdgeMargin - halfPairWidth);
+      const minGazeY = kDodgeEdgeMargin + halfHeight - div(kVerRes, 2) - kEyeCenterY;
+      const maxGazeY = div(kVerRes, 2) - kDodgeEdgeMargin - halfHeight - kEyeCenterY;
+
+      const ballCenterX = ball.x + div(kBallSize, 2);
+      const ballCenterY = ball.y + div(kBallSize, 2);
+      const aheadX = clamp(ballCenterX + ball.dx * kBallDodgeLookaheadTicks, div(kBallSize, 2), kHorRes - div(kBallSize, 2));
+      const aheadY = clamp(ballCenterY + ball.dy * kBallDodgeLookaheadTicks, div(kBallSize, 2), kVerRes - div(kBallSize, 2));
+      const reach = div(kBallSize, 2) + kBallDodgeClearance + (dodgeDirection !== kNoDodge ? kBallDodgeReleaseMargin : 0);
+      const zoneLeft = Math.min(ballCenterX, aheadX) - reach;
+      const zoneRight = Math.max(ballCenterX, aheadX) + reach;
+      const zoneTop = Math.min(ballCenterY, aheadY) - reach;
+      const zoneBottom = Math.max(ballCenterY, aheadY) + reach;
+      const inPath = zoneLeft < homeX + halfPairWidth && zoneRight > homeX - halfPairWidth &&
+        zoneTop < homeY + halfHeight && zoneBottom > homeY - halfHeight;
+
+      let gazeX = 0;
+      let gazeY = 0;
+      if (!inPath) {
+        dodgeDirection = kNoDodge;
+      } else {
+        // Directions: 0 left, 1 right, 2 up, 3 down.
+        const wanted = [
+          zoneLeft - halfPairWidth - homeX,
+          zoneRight + halfPairWidth - homeX,
+          zoneTop - halfHeight - homeY,
+          zoneBottom + halfHeight - homeY,
+        ];
+        const low = [-limitX, -limitX, minGazeY, minGazeY];
+        const high = [limitX, limitX, maxGazeY, maxGazeY];
+        const cutOff = (i) => Math.abs(wanted[i] - clamp(wanted[i], low[i], high[i]));
+        let best = dodgeDirection;
+        if (best === kNoDodge || cutOff(best) !== 0) {
+          best = 0;
+          for (let i = 1; i < 4; i += 1) {
+            if (cutOff(i) * 1000 + Math.abs(wanted[i]) < cutOff(best) * 1000 + Math.abs(wanted[best])) {
+              best = i;
+            }
+          }
+        }
+        dodgeDirection = best;
+        const shift = clamp(wanted[best], low[best], high[best]);
+        if (best < 2) gazeX = shift;
+        else gazeY = shift;
+      }
+      activityGazeX = gazeX;
+      activityGazeY = gazeY;
+
+      const shouldLaugh = activityTick % kBallLaughPeriodTicks >= kBallLaughPeriodTicks - kBallLaughTicks;
+      if (shouldLaugh !== activityLaughing) {
+        activityLaughing = shouldLaugh;
+        laughing = shouldLaugh;
+        laughTick = 0;
+        shape = shapeForEmotion(shouldLaugh ? 'laughing' : 'neutral');
+      }
       applyShape();
 
       activityTick += 1;
@@ -645,6 +906,7 @@
       if (tick >= wanderNextChangeTick) {
         activityGazeX = rand(25) - 12;
         activityGazeY = rand(15) - 8;
+        activityTiltDeg = div(activityGazeX * kWanderTiltPercent, 100);
         wanderNextChangeTick = tick + 4 + rand(8);
         applyShape();
       }
@@ -809,9 +1071,10 @@
       const listening = attentionMode === 'listening';
       const speaking = attentionMode === 'speaking';
       const deviceIdle = attentionMode === 'idle';
+      const infoActive = infoMode !== null;
       stepAttention(
-        listening ? config.listeningScalePercent : speaking ? config.speakingScalePercent : 100,
-        listening ? kListeningOffsetY : speaking ? kSpeakingOffsetY : 0
+        listening && !infoActive ? config.listeningScalePercent : speaking && !infoActive ? config.speakingScalePercent : 100,
+        listening && !infoActive ? kListeningOffsetY : speaking && !infoActive ? kSpeakingOffsetY : 0
       );
       if (listening && activityKey !== null) {
         registerUserActivity();
@@ -827,6 +1090,10 @@
           subtitleText = '';
         }
         updateSubtitleFade();
+      }
+      if (infoActive) {
+        stepInfo(listening, speaking);
+        return;
       }
       if (listening || (speaking && attentionScalePercent !== 100)) {
         return;
@@ -964,6 +1231,267 @@
 
     const fadeFields = (fade) => ({ visible: !fade.hidden, opacity: fade.shown });
 
+    // eyes_display.cc: EyesDisplay::BeginInfo
+    function beginInfo(mode) {
+      registerUserActivity();
+      infoMode = mode;
+      infoTick = 0;
+      infoSawSpeaking = false;
+      subtitleHiddenByInfo = true;
+      updateSubtitleFade();
+    }
+
+    // eyes_display.cc: EyesDisplay::FinishInfo
+    function finishInfo() {
+      infoMode = null;
+      infoTick = 0;
+      infoEyeScalePercent = 100;
+      infoOffsetY = 0;
+      infoGazeY = 0;
+      setEyesVisible(true);
+      setFadeTarget(infoFade, false);
+      setFadeTarget(weatherFade, false);
+      subtitleHiddenByInfo = false;
+      updateSubtitleFade();
+      applyShape();
+    }
+
+    // eyes_display.cc: EyesDisplay::SetEyesVisible
+    function setEyesVisible(visible) {
+      eyeFade.forEach((fade) => setFadeTarget(fade, visible));
+    }
+
+    // eyes_display.cc: EyesDisplay::ShowClock
+    function showClock(hour, minute) {
+      const cells = buildClockCells(clamp(hour, 0, 23), clamp(minute, 0, 59));
+      beginInfo('clock');
+      particleCount = cells.length;
+      particleSize = kClockCellSize;
+      particleColor = config.eyeColor;
+      cells.forEach((cell, i) => {
+        particles[i].cellX = cell.x;
+        particles[i].cellY = cell.y;
+      });
+    }
+
+    // eyes_display.cc: EyesDisplay::ShowWeather
+    function showWeather(reading) {
+      const temperature = buildTemperatureCells(reading.temperatureC);
+      beginInfo('weather');
+      weather = {
+        place: asciiOnly(reading.place, 18),
+        temperatureC: reading.temperatureC,
+        maxC: reading.maxC,
+        minC: reading.minC,
+        humidityPercent: reading.humidityPercent,
+        kind: reading.kind,
+      };
+      particleCount = temperature.cells.length;
+      particleSize = kTempCellSize;
+      particleColor = kTempColor;
+      temperature.cells.forEach((cell, i) => {
+        particles[i].cellX = cell.x;
+        particles[i].cellY = cell.y;
+      });
+      degreeX = temperature.endX;
+      for (let i = 0; i < 3; i += 1) {
+        dropOpacity[i] = 0;
+        flakeOpacity[i] = 0;
+        dropY[i].shown = dropY[i].target = kWeatherIconY + kPrecipitationTop;
+        flakeY[i].shown = flakeY[i].target = kWeatherIconY + kPrecipitationTop;
+        fogDx[i].shown = fogDx[i].target = 0;
+      }
+      boltFade.forEach((fade) => Object.assign(fade, newFade(0, true)));
+      rayAngle.shown = rayAngle.target = 0;
+      cloudBob.shown = cloudBob.target = 0;
+    }
+
+    // eyes_display.cc: EyesDisplay::StepInfo
+    function stepInfo(listening, speaking) {
+      infoSawSpeaking = infoSawSpeaking || speaking;
+      const dismissTick = infoMode === 'clock' ? kClockHoldEndTick : kWeatherFadeOutTick;
+      if (listening && infoSawSpeaking && infoTick < dismissTick) {
+        infoTick = dismissTick;
+      }
+      const tick = infoTick;
+      infoTick += 1;
+      const running = infoMode === 'clock' ? stepInfoClock(tick) : stepInfoWeather(tick);
+      if (!running) {
+        finishInfo();
+      }
+    }
+
+    // eyes_display.cc: EyesDisplay::StepInfoClock
+    function stepInfoClock(tick) {
+      if (tick === 0) {
+        for (let i = 0; i < particleCount; i += 1) {
+          const side = i % 2;
+          const width = Math.max(1, shownGeometry.width);
+          const height = Math.max(1, shownGeometry.openHeight);
+          const x = div(kHorRes, 2) + shownGeometry.centerX[side] - div(width, 2) + ((i * 7) % width) - div(particleSize, 2);
+          const y = div(kVerRes, 2) + shownGeometry.centerY - div(height, 2) + ((i * 11) % height) - div(particleSize, 2);
+          particles[i].scatterX = x;
+          particles[i].scatterY = y;
+          particles[i].x = { shown: x, target: x };
+          particles[i].y = { shown: y, target: y };
+        }
+        setFadeTarget(infoFade, true);
+        setEyesVisible(false);
+        infoEyeScalePercent = kInfoEyeShrinkPercent;
+        applyShape();
+      }
+      for (let i = 0; i < particleCount; i += 1) {
+        const stagger = (i * 5) % kClockStaggerTicks;
+        if (tick === kClockFormStartTick + stagger) {
+          particles[i].x.target = particles[i].cellX;
+          particles[i].y.target = particles[i].cellY;
+        }
+        if (tick === kClockHoldEndTick + stagger) {
+          particles[i].x.target = particles[i].scatterX;
+          particles[i].y.target = particles[i].scatterY;
+        }
+      }
+      if (tick === kClockEyesBackTick) {
+        setEyesVisible(true);
+        infoEyeScalePercent = 100;
+        applyShape();
+      }
+      if (tick === kClockParticlesFadeTick) {
+        setFadeTarget(infoFade, false);
+      }
+      return tick + 1 < kClockEndTick;
+    }
+
+    // eyes_display.cc: EyesDisplay::StepInfoWeather
+    function stepInfoWeather(tick) {
+      if (tick === 0) {
+        for (let i = 0; i < particleCount; i += 1) {
+          particles[i].x = { shown: particles[i].cellX, target: particles[i].cellX };
+          particles[i].y = { shown: particles[i].cellY, target: particles[i].cellY };
+        }
+        setFadeTarget(infoFade, true);
+        setFadeTarget(weatherFade, true);
+        infoEyeScalePercent = kWeatherEyeScalePercent;
+        infoOffsetY = kWeatherEyeOffsetY;
+        applyShape();
+      }
+      if (tick < kWeatherEyesBackTick) {
+        const gaze = kWeatherGazePath[div(tick, kWeatherGazeHoldTicks) % 4];
+        if (gaze !== infoGazeY) {
+          infoGazeY = gaze;
+          applyShape();
+        }
+      }
+      const groups = groupsForKind(weather.kind);
+      rayAngle.target = tick * kRayAngleStepDeg;
+      cloudBob.target = (div(tick, kCloudBobPeriodTicks) % 2) * 2;
+      for (let i = 0; i < 3; i += 1) {
+        const dropPhase = (tick + i * 8) % kDropPeriodTicks;
+        dropY[i].target = kWeatherIconY + kPrecipitationTop + div(dropPhase * kPrecipitationTravel, kDropPeriodTicks);
+        if (dropPhase === 0) dropY[i].shown = dropY[i].target;
+        const flakePhase = (tick + i * 12) % kFlakePeriodTicks;
+        flakeY[i].target = kWeatherIconY + kPrecipitationTop + div(flakePhase * kPrecipitationTravel, kFlakePeriodTicks);
+        if (flakePhase === 0) flakeY[i].shown = flakeY[i].target;
+        if (groups & kGroupDrops) dropOpacity[i] = precipitationOpacityPercent(dropPhase, kDropPeriodTicks);
+        if (groups & kGroupFlakes) flakeOpacity[i] = precipitationOpacityPercent(flakePhase, kFlakePeriodTicks);
+        fogDx[i].target = (i % 2 === 0 ? 1 : -1) * (div(tick, kCloudBobPeriodTicks) % 2) * 4;
+      }
+      if (groups & kGroupBolt) {
+        boltFade.forEach((fade) => setFadeTarget(fade, tick % kBoltPeriodTicks < kBoltOnTicks && tick < kWeatherFadeOutTick));
+      }
+      if (tick === kWeatherFadeOutTick) {
+        setFadeTarget(infoFade, false);
+        setFadeTarget(weatherFade, false);
+      }
+      if (tick === kWeatherEyesBackTick) {
+        infoEyeScalePercent = 100;
+        infoOffsetY = 0;
+        infoGazeY = 0;
+        applyShape();
+      }
+      return tick + 1 < kWeatherEndTick;
+    }
+
+    // eyes_display.cc: EyesDisplay::StepInfoProps
+    function stepInfoProps() {
+      for (let i = 0; i < particleCount; i += 1) {
+        particles[i].x.shown = easeTowardPercent(particles[i].x.shown, particles[i].x.target, kParticleEasePercent);
+        particles[i].y.shown = easeTowardPercent(particles[i].y.shown, particles[i].y.target, kParticleEasePercent);
+      }
+      if (infoMode !== 'weather') {
+        return;
+      }
+      easeProp(rayAngle);
+      easeProp(cloudBob);
+      for (let i = 0; i < 3; i += 1) {
+        easeProp(dropY[i]);
+        easeProp(flakeY[i]);
+        easeProp(fogDx[i]);
+      }
+    }
+
+    function weatherShapes() {
+      const groups = groupsForKind(weather.kind);
+      const part = (x, y, w, h, radius, color, extra) =>
+        Object.assign(block(kWeatherIconX + x, kWeatherIconY + y, w, h, radius, color), { opacity: 100, rotationDeg: 0 }, extra);
+      const cloudColor = groups & kGroupDarkCloud ? kCloudDark : kCloudLight;
+      const shapes = [];
+      if (groups & kGroupSun) {
+        for (let i = 0; i < 4; i += 1) shapes.push(part(26, 4, 4, 48, 2, kRayColor, { rotationDeg: rayAngle.shown + 45 * i }));
+        shapes.push(part(11, 11, 34, 34, 17, kBackground));
+        shapes.push(part(15, 15, 26, 26, 13, kSunYellow));
+      }
+      if (groups & kGroupSmallSun) shapes.push(part(2, 6, 24, 24, 12, kSunYellow));
+      if (groups & kGroupCloud) {
+        shapes.push(part(6, 22 + cloudBob.shown, 46, 16, 8, cloudColor));
+        shapes.push(part(12, 10 + cloudBob.shown, 20, 20, 10, cloudColor));
+        shapes.push(part(26, 6 + cloudBob.shown, 26, 26, 13, cloudColor));
+      }
+      for (let i = 0; i < 3; i += 1) {
+        if (groups & kGroupDrops) {
+          shapes.push(Object.assign(block(kWeatherIconX + 14 + 12 * i, dropY[i].shown, 3, 8, 2, kDropBlue), { opacity: dropOpacity[i], rotationDeg: 0 }));
+        }
+        if (groups & kGroupFlakes) {
+          shapes.push(Object.assign(block(kWeatherIconX + 14 + 12 * i, flakeY[i].shown, 5, 5, 2, kFlakeWhite), { opacity: flakeOpacity[i], rotationDeg: 0 }));
+        }
+        if (groups & kGroupFog) {
+          shapes.push(part(10 + (i % 2) * 6 + fogDx[i].shown, 40 + 8 * i, 36, 4, 2, kFogLine));
+        }
+      }
+      if (groups & kGroupBolt) {
+        shapes.push(part(27, 38, 6, 13, 1, kBoltYellow, { opacity: boltFade[0].hidden ? 0 : boltFade[0].shown, rotationDeg: 25 }));
+        shapes.push(part(22, 48, 6, 13, 1, kBoltYellow, { opacity: boltFade[1].hidden ? 0 : boltFade[1].shown, rotationDeg: 25 }));
+      }
+      shapes.push(Object.assign(block(degreeX + 3, kTempTopY, 8, 8, 4, kTempColor), { opacity: 100, rotationDeg: 0 }));
+      shapes.push(Object.assign(block(degreeX + 5, kTempTopY + 2, 4, 4, 2, kBackground), { opacity: 100, rotationDeg: 0 }));
+      shapes.push(Object.assign(block(64, 95, 8, 8, 4, kHumidityColor), { opacity: 100, rotationDeg: 0 }));
+      shapes.push(Object.assign(block(65, 91, 5, 5, 1, kHumidityColor), { opacity: 100, rotationDeg: 45 }));
+      return shapes;
+    }
+
+    function weatherLabels() {
+      return [
+        { symbol: 'up', text: String(weather.maxC), x: 62, y: 70, color: kMaxColor },
+        { symbol: 'down', text: String(weather.minC), x: 94, y: 70, color: kMinColor },
+        { symbol: '', text: weather.humidityPercent + '%', x: 76, y: 90, color: kHumidityColor },
+        { symbol: '', text: weather.place, x: 0, y: 108, w: kHorRes, align: 'center', color: kUserTextColor },
+      ];
+    }
+
+    function infoFrame() {
+      return {
+        particles: Object.assign(fadeFields(infoFade), {
+          rects: particles.slice(0, particleCount).map((particle) =>
+            block(particle.x.shown, particle.y.shown, particleSize, particleSize, 1, particleColor)
+          ),
+        }),
+        weather: Object.assign(fadeFields(weatherFade), {
+          shapes: weather ? weatherShapes() : [],
+          labels: weather ? weatherLabels() : [],
+        }),
+      };
+    }
+
     function frame() {
       return {
         background: kBackground,
@@ -1009,6 +1537,7 @@
           ),
           food: block(44, cook.food.y.shown, 28, cook.food.h.shown, 3, foodColor()),
         }),
+        info: infoFrame(),
         subtitle: Object.assign(fadeFields(subtitleFade), {
           text: subtitleText,
           color: subtitleRole === 'user' ? kUserTextColor : config.assistantTextColor,
@@ -1027,6 +1556,12 @@
       setEmotion,
       setAttention,
       startActivity,
+      showClock,
+      showWeather,
+      infoMode: () => infoMode,
+      stopInfo: () => {
+        if (infoMode !== null) finishInfo();
+      },
       stopActivity,
       activity,
       isNeutral,
@@ -1040,5 +1575,5 @@
     };
   }
 
-  return { createEngine, kActivityKeys, kShapes };
+  return { createEngine, kActivityKeys, kShapes, kWeatherKinds };
 });

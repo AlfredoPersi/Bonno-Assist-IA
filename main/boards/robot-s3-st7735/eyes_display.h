@@ -2,7 +2,10 @@
 #define _EYES_DISPLAY_H_
 
 #include "bono_config_parser.h"
+#include "bono_weather.h"
 #include "display/lcd_display.h"
+
+constexpr int kInfoParticleMax = 56;
 
 class EyesDisplay : public SpiLcdDisplay {
 public:
@@ -14,6 +17,8 @@ public:
     void SetChatMessage(const char* role, const char* content) override;
     void ClearChatMessages() override;
     void RemoveChatMessage(const char* role, const char* content) override;
+    void ShowClock(int hour, int minute);
+    void ShowWeather(const WeatherReading& reading);
 
 private:
     enum class IdleActivity {
@@ -26,8 +31,11 @@ private:
         kResizeEyes,
         kReadBook,
         kPet,
-        kCook
+        kCook,
+        kClock
     };
+
+    enum class InfoMode { kNone, kClock, kWeather };
 
     struct EyeShape {
         int width;
@@ -49,6 +57,7 @@ private:
         int top_cover;
         int top_tilt_deg;
         int bottom_cover;
+        int rotation_deg;
     };
 
     struct Eased {
@@ -97,6 +106,8 @@ private:
     int activity_gaze_x_ = 0;
     int activity_gaze_y_ = 0;
     int cross_eye_offset_ = 0;
+    int activity_tilt_deg_ = 0;
+    bool activity_laughing_ = false;
     int eye_openness_percent_ = 100;
     int eye_width_percent_ = 100;
     int bottom_cover_boost_ = 0;
@@ -105,6 +116,7 @@ private:
     int ball_y_ = 0;
     int ball_dx_ = 0;
     int ball_dy_ = 0;
+    int dodge_direction_ = -1;
     int pet_x_ = 0;
     Eased ball_view_x_;
     Eased ball_view_y_;
@@ -134,6 +146,51 @@ private:
     bool neutral_ = true;
     bool subtitle_hidden_by_activity_ = false;
     bool subtitle_hidden_by_listening_ = false;
+    InfoMode info_mode_ = InfoMode::kNone;
+    int info_tick_ = 0;
+    bool info_saw_speaking_ = false;
+    int info_eye_scale_percent_ = 100;
+    int info_offset_y_ = 0;
+    int info_gaze_y_ = 0;
+    bool subtitle_hidden_by_info_ = false;
+    lv_obj_t* info_scene_ = nullptr;
+    lv_obj_t* particle_[kInfoParticleMax] = {};
+    int particle_count_ = 0;
+    int particle_size_ = 0;
+    int particle_cell_x_[kInfoParticleMax] = {};
+    int particle_cell_y_[kInfoParticleMax] = {};
+    int particle_scatter_x_[kInfoParticleMax] = {};
+    int particle_scatter_y_[kInfoParticleMax] = {};
+    Eased particle_x_[kInfoParticleMax];
+    Eased particle_y_[kInfoParticleMax];
+    Fade info_fade_;
+    Fade eye_fade_[2] = {{100, 100}, {100, 100}};
+    WeatherReading weather_reading_{};
+    lv_obj_t* weather_scene_ = nullptr;
+    lv_obj_t* ray_[4] = {};
+    lv_obj_t* sun_disc_ = nullptr;
+    lv_obj_t* sun_core_ = nullptr;
+    lv_obj_t* small_sun_ = nullptr;
+    lv_obj_t* cloud_[3] = {};
+    lv_obj_t* drop_[3] = {};
+    lv_obj_t* flake_[3] = {};
+    lv_obj_t* bolt_[2] = {};
+    lv_obj_t* fog_[3] = {};
+    lv_obj_t* degree_outer_ = nullptr;
+    lv_obj_t* degree_inner_ = nullptr;
+    lv_obj_t* humidity_drop_ = nullptr;
+    lv_obj_t* humidity_tip_ = nullptr;
+    lv_obj_t* max_label_ = nullptr;
+    lv_obj_t* min_label_ = nullptr;
+    lv_obj_t* humidity_label_ = nullptr;
+    lv_obj_t* place_label_ = nullptr;
+    Eased ray_angle_;
+    Eased cloud_bob_;
+    Eased drop_y_[3];
+    Eased flake_y_[3];
+    Eased fog_dx_[3];
+    Fade weather_fade_;
+    Fade bolt_fade_[2];
     int64_t last_activity_ms_ = 0;
     int64_t next_idle_delay_ms_ = 0;
     int duration_accumulator_ = 0;
@@ -150,6 +207,17 @@ private:
     void CreateBookScene();
     void CreatePetScene();
     void CreateCookScene();
+    void StartClock(int hour, int minute);
+    bool LocalTimeOfDay(int& hour, int& minute) const;
+    void CreateInfoScene();
+    void CreateWeatherScene();
+    void BeginInfo(InfoMode mode);
+    void FinishInfo();
+    void StepInfo(bool listening, bool speaking);
+    bool StepInfoClock(int tick);
+    bool StepInfoWeather(int tick);
+    void SetEyesVisible(bool visible);
+    void StepInfoProps();
     void ApplyShape();
     EyeGeometry ComputeTargetGeometry() const;
     void RenderGeometry();

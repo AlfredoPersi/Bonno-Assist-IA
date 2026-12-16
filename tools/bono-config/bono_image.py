@@ -13,7 +13,7 @@ HEADER_SIZE = 16
 MAX_JSON_BYTES = IMAGE_SIZE - HEADER_SIZE
 
 ACTIVITY_KEYS = ("look_around", "follow_ball", "snooze", "cross_eyes", "wander",
-                 "resize_eyes", "read_book", "pet", "cook")
+                 "resize_eyes", "read_book", "pet", "cook", "clock")
 
 DEFAULTS = {
     "eye_color": "#7DF9FF",

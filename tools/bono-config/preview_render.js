@@ -28,13 +28,24 @@
       return;
     }
     ctx.fillStyle = rect.color;
+    if (rect.rotationDeg) {
+      ctx.save();
+      ctx.translate(rect.x + rect.w / 2, rect.y + rect.h / 2);
+      ctx.rotate((rect.rotationDeg * Math.PI) / 180);
+      roundedRectPath(ctx, { x: -rect.w / 2, y: -rect.h / 2, w: rect.w, h: rect.h, radius: rect.radius });
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
     roundedRectPath(ctx, rect);
     ctx.fill();
   }
 
   function drawEye(ctx, eye) {
     ctx.save();
-    ctx.translate(eye.x, eye.y);
+    ctx.translate(eye.x + eye.w / 2, eye.y + eye.h / 2);
+    ctx.rotate((eye.rotationDeg * Math.PI) / 180);
+    ctx.translate(-eye.w / 2, -eye.h / 2);
     const body = { x: 0, y: 0, w: eye.w, h: eye.h, radius: eye.radius, color: eye.color };
     fillRect(ctx, body);
     roundedRectPath(ctx, body);
@@ -143,11 +154,47 @@
     ctx.globalAlpha = 1;
   }
 
+  function drawParticles(ctx, particles) {
+    if (!isShown(particles)) {
+      return;
+    }
+    ctx.globalAlpha = mixAlpha(particles.opacity);
+    particles.rects.forEach((rect) => fillRect(ctx, rect));
+    ctx.globalAlpha = 1;
+  }
+
+  function drawWeather(ctx, weather) {
+    if (!isShown(weather)) {
+      return;
+    }
+    weather.shapes.forEach((shape) => {
+      ctx.globalAlpha = mixAlpha(weather.opacity, shape.opacity);
+      fillRect(ctx, shape);
+    });
+    ctx.font = kFontPx + 'px sans-serif';
+    ctx.textBaseline = 'top';
+    weather.labels.forEach((label) => {
+      ctx.globalAlpha = mixAlpha(weather.opacity);
+      ctx.fillStyle = label.color;
+      ctx.textAlign = label.align === 'center' ? 'center' : 'left';
+      const symbol = label.symbol === 'up' ? '\u25B2' : label.symbol === 'down' ? '\u25BC' : '';
+      const x = label.align === 'center' ? label.x + label.w / 2 : label.x;
+      ctx.fillText(symbol + label.text, x, label.y);
+    });
+    ctx.globalAlpha = 1;
+  }
+
   function draw(ctx, frame) {
     ctx.imageSmoothingEnabled = false;
     ctx.fillStyle = frame.background;
     ctx.fillRect(0, 0, 128, 128);
-    frame.eyes.forEach((eye) => drawEye(ctx, eye));
+    frame.eyes.forEach((eye) => {
+      if (eye.visible !== false && eye.opacity !== 0) {
+        ctx.globalAlpha = mixAlpha(eye.opacity === undefined ? 100 : eye.opacity);
+        drawEye(ctx, eye);
+        ctx.globalAlpha = 1;
+      }
+    });
     drawSubtitle(ctx, frame.subtitle);
     if (isShown(frame.ball)) {
       ctx.globalAlpha = mixAlpha(frame.ball.opacity);
@@ -158,6 +205,8 @@
     drawBook(ctx, frame.book);
     drawPet(ctx, frame.pet);
     drawCook(ctx, frame.cook);
+    drawParticles(ctx, frame.info.particles);
+    drawWeather(ctx, frame.info.weather);
   }
 
   return { draw };

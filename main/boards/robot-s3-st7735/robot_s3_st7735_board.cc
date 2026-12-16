@@ -2,6 +2,7 @@
 #include "codecs/no_audio_codec.h"
 #include "display/lcd_display.h"
 #include "application.h"
+#include "bono_features.h"
 #include "button.h"
 #include "config.h"
 #include "eyes_display.h"
@@ -78,6 +79,7 @@ public:
         InitializeSpi();
         InitializeSt7735Display();
         InitializeButtons();
+        RegisterBonoFeatures(static_cast<EyesDisplay*>(display_));
         GetBacklight()->RestoreBrightness();
     }
 
